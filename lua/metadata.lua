@@ -1,4 +1,4 @@
--- Narrow native metadata edits. Formats verified on REAPER 7.x projects.
+-- Narrow native metadata edits of REAPER 7 project files.
 
 local M = {}
 
@@ -8,12 +8,6 @@ local function current(r, p, write)
   assert(r.GetAllProjectPlayStates(0) == 0, 'Stop all transports first')
   if write or p.expectedStateChangeCount ~= nil then
     assert(p.expectedStateChangeCount == r.GetProjectStateChangeCount(proj), 'Project changed since inspection')
-  end
-  if write then
-    assert(
-      r.GetAppVersion():match('^7%.'),
-      'REAPER 7.x is required for native metadata encoding'
-    )
   end
   return proj, path
 end
@@ -51,7 +45,7 @@ local function noTakeFX(r, it)
     local t = r.GetTake(it, k)
     assert(
       not t or r.TakeFX_GetCount(t) == 0,
-      'Live metadata edits with take FX are not supported; use project_metadata update_file while closed'
+      'Live metadata edits with take FX are not supported'
     )
   end
 end
@@ -354,7 +348,7 @@ M.track_midi_learn = function(p, h)
 
   assert(
     r.TrackFX_GetCount(tr) == 0 and r.TrackFX_GetRecCount(tr) == 0,
-    'Live track learn edits with FX are not supported; use project_metadata update_file while closed'
+    'Live track learn edits with FX are not supported'
   )
   for i = 0, r.CountTrackMediaItems(tr) - 1 do
     noTakeFX(r, r.GetTrackMediaItem(tr, i))
@@ -438,7 +432,7 @@ M.snapshot_metadata = function(p, h)
   assert(path ~= '', 'Save the unnamed project before reading native metadata')
   assert(type(p.token) == 'string' and p.token:match('^[%x%-]+$'), 'Invalid token')
 
-  local file = r.GetResourcePath() .. '/Scripts/reaper-control/ipc/metadata-' .. p.token .. '.rpp'
+  local file = r.GetResourcePath() .. '/Scripts/reaper-api-bridge/ipc/metadata-' .. p.token .. '.rpp'
   assert(not r.file_exists(file), 'Snapshot collision')
   local dirty = r.IsProjectDirty(proj)
   r.Main_SaveProjectEx(proj, file, 0)

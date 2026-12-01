@@ -4,7 +4,6 @@ ASCII-only: REAPER reads Python scripts using the Windows system code page.
 """
 import ctypes
 
-from .popup import EXPIRED, NO_MATCH, WAITING, Popup
 from .reaper_api import (
     MENUITEMINFOA,
     MSG,
@@ -313,19 +312,4 @@ def ccall(request):
 
 
 def ccall_request(payload):
-    popup = None
-    if payload.startswith('#menu\t'):
-        first, _, payload = payload.partition('\n')
-        popup = Popup()
-        popup.load(first[6:])
-    try:
-        return ccall(payload)
-    finally:
-        if popup:
-            if popup.armed:
-                popup.armed = False
-                if popup.status in (WAITING, NO_MATCH):
-                    popup.status = NO_MATCH if popup.menus else EXPIRED
-            patched = len(popup.slots)
-            popup.unpatch()
-            popup.publish(patched)
+    return ccall(payload)

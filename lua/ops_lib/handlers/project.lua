@@ -20,7 +20,7 @@ return function(common)
 
   function M.self_diagnostics(_, host)
     local r = host.reaper
-    local base = r.GetResourcePath() .. '/Scripts/reaper-control/'
+    local base = r.GetResourcePath() .. '/Scripts/reaper-api-bridge/'
     local modules = {
       'bridge', 'json', 'core', 'files', 'processing', 'metadata', 'ops',
       'render-jobs', 'render-engine', 'safe-files', 'project-open', 'fx-parameters',
@@ -118,7 +118,7 @@ return function(common)
         assert(r.EnumProjects(-1, '') == found, 'Could not select existing tab')
         return { selected = true, state = common.inspect(r) }
       end
-      local opener = dofile(r.GetResourcePath() .. '/Scripts/reaper-control/project-open.lua')
+      local opener = dofile(r.GetResourcePath() .. '/Scripts/reaper-api-bridge/project-open.lua')
       if p.newTab ~= false then
         local ok, why = opener.open(r, p.path, proj)
         assert(ok, why)
@@ -160,7 +160,7 @@ return function(common)
       if p.action == 'new' then
         new_tab()
       else
-        local opener = dofile(r.GetResourcePath() .. '/Scripts/reaper-control/project-open.lua')
+        local opener = dofile(r.GetResourcePath() .. '/Scripts/reaper-api-bridge/project-open.lua')
         local ok, why = opener.open(r, p.path, proj, p.action == 'open_template')
         if not ok then return nil, 'Project open failed: ' .. why end
       end
@@ -168,10 +168,10 @@ return function(common)
       r.TrackList_AdjustWindows(false)
       return { created = true, state = common.inspect(r), previousProjectId = id }
     elseif p.action == 'save_copy' or p.action == 'duplicate' then
-      local safe = dofile(r.GetResourcePath() .. '/Scripts/reaper-control/safe-files.lua')
+      local safe = dofile(r.GetResourcePath() .. '/Scripts/reaper-api-bridge/safe-files.lua')
       local before = safe.project_copy(r, proj, p.path)
       if p.action == 'duplicate' then
-        local opener = dofile(r.GetResourcePath() .. '/Scripts/reaper-control/project-open.lua')
+        local opener = dofile(r.GetResourcePath() .. '/Scripts/reaper-api-bridge/project-open.lua')
         local ok, why = opener.open(r, p.path, proj)
         if not ok then return nil, 'Project copy retained at ' .. p.path .. '; open failed: ' .. why end
         common.set_small_zoom(r)
@@ -184,7 +184,7 @@ return function(common)
         state = common.inspect(r),
       }
     elseif p.action == 'save_as' then
-      local safe = dofile(r.GetResourcePath() .. '/Scripts/reaper-control/safe-files.lua')
+      local safe = dofile(r.GetResourcePath() .. '/Scripts/reaper-api-bridge/safe-files.lua')
       local before = safe.project_copy(r, proj, p.path)
       local ok, why = pcall(function()
         safe.preserve_sidecars(r, p.path, function()

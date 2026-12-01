@@ -9,7 +9,7 @@ Use this workflow when asked to discover, catalog, or control VST3 plugins insid
 
 ## Prerequisites
 
-- REAPER is running with `lua/bridge.lua` active (`<REAPER_RESOURCE_PATH>/Scripts/reaper-control/ipc/heartbeat.json` exists).
+- REAPER 7 or later on Windows x64 is running with `lua/bridge.lua` active (`<REAPER_RESOURCE_PATH>/Scripts/reaper-api-bridge/ipc/heartbeat.json` exists).
 - Transport is stopped before scanning or writing parameters.
 
 ## Step 1: Discover Installed VST3 Plugins

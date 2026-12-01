@@ -135,7 +135,7 @@ function M.new(r, json, ipc, instance)
         and module == 'files'
         and (command == 'render_start' or command == 'render_project')
         and p.jobId == current.jobId,
-      'Render busy (' .. current.jobId .. '); use render_status only'
+      'Render busy (' .. current.jobId .. '); read ipc/jobs/' .. current.jobId .. '/ for its state'
     )
   end
 
@@ -143,7 +143,7 @@ function M.new(r, json, ipc, instance)
     local current = assert(owner(), 'Render admission required')
     assert(current.jobId == p.jobId and current.instance == instance, 'Render admission/instance mismatch')
     local state = assert(latest(p.jobId), 'Render journal missing')
-    assert(state.state == 'submitting', 'Render job has already been accepted; use render_status')
+    assert(state.state == 'submitting', 'Render job has already been accepted; read ipc/jobs/' .. p.jobId .. '/ for its state')
     state.state = 'accepted'
     state.acceptedAt = os.time() * 1000
     state.snapshot = snapshot

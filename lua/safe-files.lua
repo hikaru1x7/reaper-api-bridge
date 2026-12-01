@@ -67,7 +67,7 @@ function M.create(r, path, produce)
 
   local guid = r.genGuid():gsub('[{}%-]', '')
   assert(guid:match('^%x+$'), 'Invalid staging GUID')
-  local temporary = dir .. '.reaper-control-save-' .. guid .. (name:match('%.[^%.]+$') or '.tmp')
+  local temporary = dir .. '.reaper-api-bridge-save-' .. guid .. (name:match('%.[^%.]+$') or '.tmp')
   M.absent(r, temporary)
 
   -- Lua has no exclusive io.open mode. A fresh GUID and directory inspection
@@ -115,7 +115,7 @@ function M.preserve_sidecars(r, path, work)
       if r.file_exists(original) then
         local token = r.genGuid():gsub('[{}%-]', '')
         assert(token:match('^%x+$'), 'Invalid sidecar staging GUID')
-        local temporary = dir .. '.reaper-control-save-' .. token .. '.sidecar'
+        local temporary = dir .. '.reaper-api-bridge-save-' .. token .. '.sidecar'
         M.absent(r, temporary)
         local done, why = os.rename(original, temporary)
         assert(done, 'Cannot protect save sidecar: ' .. tostring(why))

@@ -237,7 +237,7 @@ M.audio_read = function(p, h)
   )
 
   local accessor = assert(r.CreateTakeAudioAccessor(t), 'Audio accessor unavailable')
-  local path = r.GetResourcePath() .. '/Scripts/reaper-control/ipc/audio-' .. p.token .. '.f32'
+  local path = r.GetResourcePath() .. '/Scripts/reaper-api-bridge/ipc/audio-' .. p.token .. '.f32'
   local ok, result = pcall(function()
     local a, b = r.GetAudioAccessorStartTime(accessor), r.GetAudioAccessorEndTime(accessor)
     local localStart = start - s.position

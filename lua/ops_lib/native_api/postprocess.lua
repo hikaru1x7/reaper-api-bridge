@@ -173,7 +173,7 @@ function M.serialize_returns(r, proj, common, resolve, call, definition, args, v
         row.value = r.JS_Window_AddressFromHandle(value)
         row.type = 'HWND'
       elseif meta.type == 'ReaProject' then
-        assert(value == proj, 'API returned another project; use project MCP')
+        assert(value == proj, 'API returned another project; select projects with ops.project')
         row.value = { type = 'ReaProject' }
       else
         assert(OBJECT_RETURN_TYPES[meta.type], 'Unsupported returned handle')

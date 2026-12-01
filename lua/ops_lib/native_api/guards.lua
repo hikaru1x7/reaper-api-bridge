@@ -52,7 +52,7 @@ local function check_window_message_guard(r, host, args)
   for _, blocked in ipairs(BLOCKED_MAIN_MESSAGES) do
     assert(
       message ~= blocked[1] and code ~= blocked[2],
-      'The main window does not take close or quit messages: use reaper_ops_application'
+      'The main window does not take close or quit messages through this API'
     )
   end
 
@@ -65,7 +65,7 @@ local function check_window_message_guard(r, host, args)
     local lower = (r.kbd_getTextFromCmd(cmd, r.SectionFromUniqueID(0)) or ''):lower()
     assert(
       not (ok and info and info.lifecycle) and not (lower:find('save', 1, true) and lower:find('project', 1, true)),
-      'Project files and quitting have their own tools (save_project, reaper_ops_project, reaper_ops_application)'
+      'Project files have their own commands (core.save_project, ops.project); quitting REAPER is not done through this API'
     )
   end
 end
@@ -133,7 +133,7 @@ end
 
 function M.validate_safety(r, proj, host, common, call, definition, args, write)
   if definition.name == 'ReaScriptError' then
-    assert(not tostring(args[1]):match('^!'), 'ReaScriptError with a leading ! would stop the MCP bridge')
+    assert(not tostring(args[1]):match('^!'), 'ReaScriptError with a leading ! would stop the bridge')
   end
 
   if definition.name == 'JS_WindowMessage_Post' or definition.name == 'JS_WindowMessage_Send' then
@@ -163,13 +163,13 @@ function M.validate_safety(r, proj, host, common, call, definition, args, write)
   if definition.name == 'GetSetProjectInfo_String' then
     assert(
       call.args[2] ~= 'RENDER_STATS' and call.args[2] ~= 'RENDER_STATS_SUMMARY',
-      'Unguarded render statistics can open a prompt; use get_render_statistics, measure_render_loudness or render_project collectStatistics'
+      'Unguarded render statistics can open a prompt; use files.get_render_statistics, files.measure_render_loudness or files.render_start with collectStatistics'
     )
   end
 
   if definition.name == 'CalcMediaSrcLoudness' then
     error(
-      'Unguarded CalcMediaSrcLoudness opens a modal dry-run statistics window; use analyze_audio_file or measure_render_loudness'
+      'Unguarded CalcMediaSrcLoudness opens a modal dry-run statistics window; use files.analyze_audio_file or files.measure_render_loudness'
     )
   end
 

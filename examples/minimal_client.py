@@ -12,7 +12,7 @@ import uuid
 
 
 def call_bridge(resource_path: pathlib.Path, module: str, command: str, params: dict, timeout: float = 10.0):
-    ipc = resource_path / 'Scripts' / 'reaper-control' / 'ipc'
+    ipc = resource_path / 'Scripts' / 'reaper-api-bridge' / 'ipc'
     hb_path = ipc / 'heartbeat.json'
     heartbeat = None
     for _ in range(15):

@@ -6,11 +6,10 @@ import ctypes
 import time
 from ctypes import wintypes as W
 
-NS = b'reaper_control_native'
+NS = b'reaper_api_bridge_native'
 
 k32 = ctypes.WinDLL('kernel32')
 u32 = ctypes.WinDLL('user32')
-psapi = ctypes.WinDLL('psapi')
 
 # Kernel32 prototypes
 k32.GetModuleHandleW.restype = ctypes.c_void_p
@@ -21,8 +20,6 @@ k32.GetModuleHandleExA.argtypes = [W.DWORD, ctypes.c_void_p, ctypes.POINTER(ctyp
 k32.GetModuleFileNameA.argtypes = [ctypes.c_void_p, ctypes.c_char_p, W.DWORD]
 k32.GetProcAddress.restype = ctypes.c_void_p
 k32.GetProcAddress.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
-k32.VirtualProtect.restype = W.BOOL
-k32.VirtualProtect.argtypes = [ctypes.c_void_p, ctypes.c_size_t, W.DWORD, ctypes.POINTER(W.DWORD)]
 k32.GetCurrentProcess.restype = ctypes.c_void_p
 k32.GetProcessHeap.restype = ctypes.c_void_p
 k32.HeapAlloc.restype = ctypes.c_void_p
@@ -32,10 +29,6 @@ k32.GetPrivateProfileIntA.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c
 for _cs_fn in ('InitializeCriticalSection', 'DeleteCriticalSection', 'EnterCriticalSection', 'LeaveCriticalSection'):
     getattr(k32, _cs_fn).argtypes = [ctypes.c_void_p]
     getattr(k32, _cs_fn).restype = None
-
-# Psapi prototypes
-psapi.EnumProcessModules.restype = W.BOOL
-psapi.EnumProcessModules.argtypes = [ctypes.c_void_p, ctypes.c_void_p, W.DWORD, ctypes.POINTER(W.DWORD)]
 
 # User32 structures and prototypes
 class MENUITEMINFOW(ctypes.Structure):

@@ -77,104 +77,16 @@ local sections = {
   media_explorer = 32063
 }
 
--- Optional extension actions run only when their named ID is explicitly listed in ext-allowlist.json.
--- Extension numeric IDs are assigned dynamically at load time, so every lookup goes through the named ID.
-local ext_allowlist_cache = nil
+-- REAPER API Bridge runs REAPER's own actions only. Actions added by third-party extensions (SWS, ReaPack, ...) get a new
+-- numeric ID every time REAPER loads them and would need a per-installation allow list, so run_action refuses them.
+local NO_EXTENSION_ACTIONS = { actions = {}, dialog = {}, libraries = {} }
 
-local function ext_allowlist(r, h, required)
-  local f = io.open(r.GetResourcePath() .. '/Scripts/reaper-control/ext-allowlist.json', 'rb')
-  if not f then
-    assert(not required, 'Extension allowlist missing; reinstall owned modules')
-    return { actions = {}, dialog = {}, libraries = {} }
-  end
-  local data = f:read('*a')
-  f:close()
-  -- The registry lists every extension action; decode it only when the file text changed.
-  if ext_allowlist_cache and ext_allowlist_cache.data == data then
-    return ext_allowlist_cache.list
-  end
-  local list = assert(h.json_decode(data), 'Extension allowlist unreadable')
-  list.actions = list.actions or {}
-  list.dialog = list.dialog or {}
-  list.libraries = list.libraries or {}
-  ext_allowlist_cache = { data = data, list = list }
-  return list
+local function ext_allowlist()
+  return NO_EXTENSION_ACTIONS
 end
 
--- Loaded = a named ID of the library resolves (or its API exists). dllBytes = size of the installed plug-in file (the version
--- fingerprint that needs no API); apiVersion = what the library reports, when it reports one.
-local function ext_library_status(r, name, lib)
-  local s = {
-    library = name,
-    expectedVersion = lib.version,
-    expectedDllBytes = lib.dllBytes,
-    expectedApiVersion = lib.apiVersion
-  }
-  local f = lib.file and io.open(r.GetResourcePath() .. '/UserPlugins/' .. lib.file, 'rb')
-  if f then
-    s.dllBytes = f:seek('end')
-    f:close()
-  end
-  s.apiAvailable = lib.api ~= nil and r.APIExists(lib.api) or false
-  if s.apiAvailable then
-    local ok, v = pcall(r[lib.api])
-    if ok and v ~= nil then
-      s.apiVersion = tostring(v)
-    end
-  end
-  s.loaded = (lib.sentinel ~= nil and r.NamedCommandLookup(lib.sentinel) > 0) or s.apiAvailable
-  s.matches = s.loaded
-    and s.dllBytes == lib.dllBytes
-    and (lib.apiVersion == nil or s.apiVersion == lib.apiVersion)
-  return s
-end
-
-local function ext_authorize(r, h, p, row)
-  assert(
-    type(p.action) == 'string' and p.action:sub(1, 1) == '_',
-    'Extension actions are requested by named ID; their numeric IDs change between loads'
-  )
-  assert(r.NamedCommandLookup(row.namedId) == row.id, 'Named ID no longer maps to this action number')
-  local list = ext_allowlist(r, h, true)
-  local entry = list.actions[row.namedId]
-  assert(
-    entry,
-    'Extension action is not listed in ext-allowlist.json'
-  )
-  -- trial entries are restricted to explicit verification calls and never run for normal callers.
-  assert(
-    not entry.trial or p.verifyExtension == true,
-    'Extension action is only on trial (live check in progress), not verified'
-  )
-  -- Registered by kind, checked at use: open runs as is, ack needs acknowledgeRisk (the result carries what changed; undo if
-  -- unwanted), blocked never runs here (its reason names the other route).
-  local gate = entry.gate or 'open'
-  assert(
-    gate ~= 'blocked',
-    'Extension action is registered as not runnable through run_action: ' .. tostring(entry.reason)
-  )
-  assert(
-    gate == 'open' or p.acknowledgeRisk == true,
-    'This extension action needs acknowledgeRisk:true ('
-      .. tostring(entry.reason)
-      .. '). Read observed in the result and undo if it is not what was wanted'
-  )
-  local inSection = false
-  for _, sec in ipairs(entry.sections or {}) do
-    if sec == row.section then
-      inSection = true
-    end
-  end
-  assert(inSection, 'Extension action is not verified for this action section')
-  assert(
-    entry.name == row.name,
-    'Extension action name differs from the verified name'
-  )
-  local lib = assert(list.libraries[entry.library], 'Allowlist library entry missing')
-  local st = ext_library_status(r, entry.library, lib)
-  assert(st.loaded, 'Extension library is not loaded: ' .. entry.library)
-  assert(st.matches, 'Extension library differs from the verified version: ' .. entry.library)
-  return entry
+local function ext_authorize()
+  error('REAPER API Bridge runs REAPER actions only; actions added by third-party extensions (SWS, ReaPack, ...) are not run')
 end
 
 -- Optional English action-name map (action-names-en.json, section -> numeric or named ID).
@@ -182,7 +94,7 @@ end
 local action_names = { size = nil, sections = {} }
 
 local function load_action_names(h)
-  local f = io.open(h.reaper.GetResourcePath() .. '/Scripts/reaper-control/action-names-en.json', 'rb')
+  local f = io.open(h.reaper.GetResourcePath() .. '/Scripts/reaper-api-bridge/action-names-en.json', 'rb')
   if not f then
     action_names = { size = nil, sections = {} }
     return
@@ -303,9 +215,6 @@ local function actionrow(r, section, id, name, allow)
 
   local extension = named ~= nil and not named:match('^_RS') and not named:match('^_%x+$')
   local entry = extension and allow and allow.actions[named] or nil
-  if entry and entry.trial then
-    entry = nil
-  end
   local allowClass = entry and entry.class
     or (extension and allow and allow.dialog[named] and 'dialog')
     or nil
@@ -606,49 +515,16 @@ M.action_info = function(p, h)
   return { actions = rows, version = r.GetAppVersion() }
 end
 
-M.extension_status = function(_, h)
-  local r = h.reaper
-  local list = ext_allowlist(r, h, false)
-  local libs, count = {}, { actions = 0, dialog = 0 }
-  for name, lib in pairs(list.libraries) do
-    libs[#libs + 1] = ext_library_status(r, name, lib)
-  end
-  table.sort(libs, function(a, b) return a.library < b.library end)
-  count.trial = 0
-  for _, e in pairs(list.actions) do
-    if e.trial then
-      count.trial = count.trial + 1
-    else
-      count.actions = count.actions + 1
-    end
-  end
-  for _ in pairs(list.dialog) do
-    count.dialog = count.dialog + 1
-  end
-  return {
-    libraries = libs,
-    allowlist = count,
-    allowlistVersion = list.version,
-    version = r.GetAppVersion()
-  }
-end
+-- ===== Project fingerprint =====
+-- run_action reads a fingerprint of the project before and after the action and reports only what differs: the categories
+-- that changed (with the first differing rows), the undo entries and the toggle state of every toggle action.
+local snap_toggle_ids = nil
 
--- ===== Live check of one optional extension action on trial =====
--- One call reads a fingerprint of the project, runs the action, reads the fingerprint again and reports only what differs: the
--- categories that changed (with the first differing rows), the undo entries, the toggle state of every toggle action (a docked
--- window shows up there), new top-level windows (js_ReaScriptAPI; they are closed here), whether the main window got disabled
--- (a modal dialog), the REAPER/SWS settings files and the resource and project folder listings. mode post puts the command number
--- into the main window's message queue (JS_WindowMessage_Post) instead of calling it, so a window that waits for input cannot
--- stop the bridge; the check is then finished by a second call (phase finish).
-local trial_pending, trial_toggle_ids = {}, nil
-local TRIAL_INIS = { 'S&M.ini', 'BR.ini', 'reaper-extstate.ini', 'reaper.ini' }
-local TRIAL_RESTORE = { ['S&M.ini'] = true, ['BR.ini'] = true, ['reaper-extstate.ini'] = true }
-
-local function trial_f(x)
+local function snap_f(x)
   return string.format('%.9g', x or 0)
 end
 
-local function trial_sum(s)
+local function snap_sum(s)
   local h = 5381
   for i = 1, #s do
     h = (h * 33 + s:byte(i)) % 4294967296
@@ -656,14 +532,14 @@ local function trial_sum(s)
   return string.format('%08x:%d', h, #s)
 end
 
-local function trial_guid(r, item)
+local function snap_guid(r, item)
   local _, g = r.GetSetMediaItemInfo_String(item, 'GUID', '', false)
   return g
 end
 
 -- The track's own state text (GetTrackStateChunk): FX on/off/offline and order, take volume, fades, sends, envelope points. Selection and
 -- display-only lines are left out, so a changed line is a real change; the differing lines are what the check records as read-back.
-local TRIAL_CHUNK_SKIP = {
+local SNAP_CHUNK_SKIP = {
   SEL = true,
   LASTSEL = true,
   PEAKCOL = true,
@@ -671,20 +547,20 @@ local TRIAL_CHUNK_SKIP = {
   TRACKPEAKS = true
 }
 
-local function trial_chunk(r, tr)
+local function snap_chunk(r, tr)
   local ok, chunk = r.GetTrackStateChunk(tr, '', false)
   if not ok then return '(state unreadable)' end
   local lines = {}
   for line in chunk:gmatch('[^\r\n]+') do
     local word = line:match('^%s*([%w_]+)')
-    if not TRIAL_CHUNK_SKIP[word] then
+    if not SNAP_CHUNK_SKIP[word] then
       lines[#lines + 1] = line
     end
   end
   return table.concat(lines, '\n')
 end
 
-local function trial_fingerprint(r, proj)
+local function snap_fingerprint(r, proj)
   local tracks, items, sel, markers, tempo, chunks = {}, {}, {}, {}, {}, {}
   for i = -1, r.CountTracks(proj) - 1 do
     local tr = i == -1 and r.GetMasterTrack(proj) or r.GetTrack(proj, i)
@@ -695,35 +571,35 @@ local function trial_fingerprint(r, proj)
       'D_VOL', 'D_PAN', 'B_MUTE', 'I_SOLO', 'I_RECARM', 'I_FOLDERDEPTH',
       'I_FOLDERCOMPACT', 'B_PHASE', 'I_NCHAN', 'B_SHOWINTCP', 'B_SHOWINMIXER', 'I_CUSTOMCOLOR'
     }) do
-      row[#row + 1] = trial_f(r.GetMediaTrackInfo_Value(tr, k))
+      row[#row + 1] = snap_f(r.GetMediaTrackInfo_Value(tr, k))
     end
     row[#row + 1] = tostring(r.TrackFX_GetCount(tr))
     row[#row + 1] = r.GetTrackNumSends(tr, 0) .. '/' .. r.GetTrackNumSends(tr, -1) .. '/' .. r.GetTrackNumSends(tr, 1)
     row[#row + 1] = tostring(r.CountTrackEnvelopes(tr))
     tracks[#tracks + 1] = table.concat(row, '|')
-    chunks[#chunks + 1] = '## ' .. guid .. '\n' .. trial_chunk(r, tr)
+    chunks[#chunks + 1] = '## ' .. guid .. '\n' .. snap_chunk(r, tr)
     if r.IsTrackSelected(tr) then
       sel[#sel + 1] = 'T:' .. guid
     end
     if i >= 0 then
       for k = 0, r.CountTrackMediaItems(tr) - 1 do
         local item = r.GetTrackMediaItem(tr, k)
-        local ig = trial_guid(r, item)
+        local ig = snap_guid(r, item)
         local irow = { guid, ig }
         for _, key in ipairs({
           'D_POSITION', 'D_LENGTH', 'B_MUTE', 'C_LOCK', 'D_VOL',
           'D_FADEINLEN', 'D_FADEOUTLEN', 'D_SNAPOFFSET', 'I_CUSTOMCOLOR'
         }) do
-          irow[#irow + 1] = trial_f(r.GetMediaItemInfo_Value(item, key))
+          irow[#irow + 1] = snap_f(r.GetMediaItemInfo_Value(item, key))
         end
         for t = 0, r.CountTakes(item) - 1 do
           local take = r.GetTake(item, t)
           local src = take and r.GetMediaItemTake_Source(take)
           irow[#irow + 1] = (take and select(2, r.GetSetMediaItemTakeInfo_String(take, 'P_NAME', '', false)) or '')
             .. '@' .. (src and r.GetMediaSourceFileName(src, '') or '')
-            .. '@' .. trial_f(take and r.GetMediaItemTakeInfo_Value(take, 'D_STARTOFFS'))
-            .. '@' .. trial_f(take and r.GetMediaItemTakeInfo_Value(take, 'D_PLAYRATE'))
-            .. '@' .. trial_f(take and r.GetMediaItemTakeInfo_Value(take, 'D_PITCH'))
+            .. '@' .. snap_f(take and r.GetMediaItemTakeInfo_Value(take, 'D_STARTOFFS'))
+            .. '@' .. snap_f(take and r.GetMediaItemTakeInfo_Value(take, 'D_PLAYRATE'))
+            .. '@' .. snap_f(take and r.GetMediaItemTakeInfo_Value(take, 'D_PITCH'))
         end
         items[#items + 1] = table.concat(irow, '|')
         if r.IsMediaItemSelected(item) then
@@ -735,13 +611,13 @@ local function trial_fingerprint(r, proj)
   for i = 0, r.CountProjectMarkers(proj) - 1 do
     local _, isrgn, pos, rgnend, name, idx, color = r.EnumProjectMarkers3(proj, i)
     markers[#markers + 1] = table.concat({
-      tostring(isrgn), trial_f(pos), trial_f(rgnend), name, tostring(idx), tostring(color)
+      tostring(isrgn), snap_f(pos), snap_f(rgnend), name, tostring(idx), tostring(color)
     }, '|')
   end
   for i = 0, r.CountTempoTimeSigMarkers(proj) - 1 do
     local _, pos, mp, bp, bpm, num, den, lin = r.GetTempoTimeSigMarker(proj, i)
     tempo[#tempo + 1] = table.concat({
-      trial_f(pos), tostring(mp), trial_f(bp), trial_f(bpm), tostring(num), tostring(den), tostring(lin)
+      snap_f(pos), tostring(mp), snap_f(bp), snap_f(bpm), tostring(num), tostring(den), tostring(lin)
     }, '|')
   end
   local ts, te = r.GetSet_LoopTimeRange2(proj, false, false, 0, 0, false)
@@ -755,33 +631,33 @@ local function trial_fingerprint(r, proj)
     markers = table.concat(markers, '\n'),
     tempo = table.concat(tempo, '\n'),
     timeline = table.concat({
-      trial_f(r.GetCursorPositionEx(proj)),
-      trial_f(ts),
-      trial_f(te),
-      trial_f(ls),
-      trial_f(le)
+      snap_f(r.GetCursorPositionEx(proj)),
+      snap_f(ts),
+      snap_f(te),
+      snap_f(ls),
+      snap_f(le)
     }, '|'),
-    view = trial_f(vs) .. '|' .. trial_f(ve),
+    view = snap_f(vs) .. '|' .. snap_f(ve),
     project = table.concat({
-      trial_f(r.GetProjectLength(proj)),
-      trial_f(r.GetSetProjectInfo(proj, 'PROJECT_SRATE', 0, false))
+      snap_f(r.GetProjectLength(proj)),
+      snap_f(r.GetSetProjectInfo(proj, 'PROJECT_SRATE', 0, false))
     }, '|')
   }
 end
 
-local TRIAL_CATEGORIES = {
+local SNAP_CATEGORIES = {
   'tracks', 'trackstate', 'items', 'selection', 'markers', 'tempo', 'timeline', 'view', 'project'
 }
 
-local function trial_sums(fp)
+local function snap_sums(fp)
   local out = {}
-  for _, k in ipairs(TRIAL_CATEGORIES) do
-    out[k] = trial_sum(fp[k])
+  for _, k in ipairs(SNAP_CATEGORIES) do
+    out[k] = snap_sum(fp[k])
   end
   return out
 end
 
-local function trial_rows(s)
+local function snap_rows(s)
   local t = {}
   for line in (s .. '\n'):gmatch('(.-)\n') do
     t[#t + 1] = line
@@ -789,8 +665,8 @@ local function trial_rows(s)
   return t
 end
 
-local function trial_diff(before, after)
-  local a, b, out = trial_rows(before), trial_rows(after), {}
+local function snap_diff(before, after)
+  local a, b, out = snap_rows(before), snap_rows(after), {}
   for i = 1, math.max(#a, #b) do
     if a[i] ~= b[i] then
       out[#out + 1] = {
@@ -804,7 +680,7 @@ local function trial_diff(before, after)
   return out
 end
 
-local function trial_undo(r, proj)
+local function snap_undo(r, proj)
   local u = { label = r.Undo_CanUndo2(proj) }
   if r.APIExists('Undo_GetNumEntries') then
     u.count = r.Undo_GetNumEntries(proj)
@@ -872,8 +748,8 @@ M.get_action_snapshot = function(p, h)
     end
   end
   if p.observationSettings then
-    out.fingerprint = trial_sums(trial_fingerprint(r, proj))
-    out.undo = trial_undo(r, proj)
+    out.fingerprint = snap_sums(snap_fingerprint(r, proj))
+    out.undo = snap_undo(r, proj)
     out.numericConfiguration = {}
     for _, key in ipairs(p.observationSettings) do
       local ok, value = r.get_config_var_string(key)
@@ -885,208 +761,48 @@ M.get_action_snapshot = function(p, h)
   return out
 end
 
-local function trial_main_disabled(r)
-  if not (r.APIExists('JS_Window_GetLong') and r.GetMainHwnd) then return nil end
-  local style = r.JS_Window_GetLong(r.GetMainHwnd(), 'STYLE')
-  if type(style) ~= 'number' then return nil end
-  return (math.floor(style) & 0x08000000) ~= 0
-end
-
-local function trial_toggles(r)
+local function snap_toggles(r)
   local sec = r.SectionFromUniqueID(0)
-  if not trial_toggle_ids then
-    trial_toggle_ids = {}
+  if not snap_toggle_ids then
+    snap_toggle_ids = {}
     for i = 0, 20000 do
       local id = r.kbd_enumerateActions(sec, i)
       if not id or id <= 0 then break end
       if r.GetToggleCommandStateEx(0, id) >= 0 then
-        trial_toggle_ids[#trial_toggle_ids + 1] = id
+        snap_toggle_ids[#snap_toggle_ids + 1] = id
       end
     end
   end
   local state = {}
-  for _, id in ipairs(trial_toggle_ids) do
+  for _, id in ipairs(snap_toggle_ids) do
     state[id] = r.GetToggleCommandStateEx(0, id)
   end
   return state
 end
 
-local function trial_toggle_sum(states)
-  local values = {}
-  for _, id in ipairs(trial_toggle_ids) do
-    values[#values + 1] = tostring(states[id])
-  end
-  return trial_sum(table.concat(values, ','))
-end
-
-local function trial_read(path)
-  local f = io.open(path, 'rb')
-  if not f then return nil end
-  local s = f:read('*a')
-  f:close()
-  return s
-end
-
-local function trial_inis(r)
-  local base = r.GetResourcePath() .. '/'
-  local out = {}
-  for _, name in ipairs(TRIAL_INIS) do
-    out[name] = trial_read(base .. name)
-  end
-  return out
-end
-
-local function trial_dirs(r, proj)
-  local out = {}
-  local function list(dir)
-    local names = {}
-    for i = 0, 100000 do
-      local n = r.EnumerateFiles(dir, i)
-      if not n then break end
-      names[#names + 1] = n
-    end
-    for i = 0, 100000 do
-      local n = r.EnumerateSubdirectories(dir, i)
-      if not n then break end
-      names[#names + 1] = n .. '/'
-    end
-    table.sort(names)
-    return names
-  end
-  out.resource = list(r.GetResourcePath())
-  local _, path = r.EnumProjects(-1, '')
-  local dir = path and path:match('^(.*)[/\\][^/\\]*$')
-  if dir then
-    out.project = list(dir)
-  end
-  return out
-end
-
-local function trial_finish(r, h, proj, token)
-  local st = assert(
-    trial_pending[token],
-    'Unknown trial token (the check was already finished or the bridge was reloaded)'
-  )
-  trial_pending[token] = nil
-  local fp = trial_fingerprint(r, proj)
-  local before, after, changed, details = {}, {}, {}, {}
-  for _, k in ipairs(TRIAL_CATEGORIES) do
-    if fp[k] ~= st.fp[k] then
-      changed[#changed + 1] = k
-      details[k] = trial_diff(st.fp[k], fp[k])
-    end
-  end
-  local result = {
-    action = st.action,
-    mode = st.mode,
-    changed = #changed > 0,
-    categories = changed,
-    details = details,
-    fingerprintBefore = trial_sums(st.fp),
-    fingerprintAfter = trial_sums(fp),
-    contextBefore = st.ctx,
-    undoBefore = st.undo,
-    undoAfter = trial_undo(r, proj),
-    toggleBefore = st.toggle,
-    toggleAfter = r.GetToggleCommandStateEx(0, st.id),
-    stateChangeBefore = st.sc,
-    stateChangeCount = r.GetProjectStateChangeCount(proj),
-    mainDisabled = trial_main_disabled(r)
-  }
-  local u0, u1 = result.undoBefore, result.undoAfter
-  result.newUndoPoint = (u0.count ~= nil and (u1.count ~= u0.count or u1.current ~= u0.current or u1.time ~= u0.time))
-    or (u0.count == nil and (u1.label ~= u0.label or result.stateChangeCount ~= st.sc))
-  local now = trial_toggles(r)
-  result.toggleSnapshot = trial_toggle_sum(now)
-  local diff = {}
-  for id, v in pairs(now) do
-    if st.tg[id] ~= v and id ~= st.id then
-      diff[#diff + 1] = id
-    end
-  end
-  table.sort(diff)
-  result.toggleChanged = {
-    count = #diff,
-    ids = { table.unpack(diff, 1, math.min(#diff, 20)) }
-  }
-  -- The verifier checks Windows ownership by PID outside REAPER; JS_Window_ListAllTop includes other apps.
-  result.windowDetection = 'external_pid'
-  result.newWindows = {}
-  local inis = trial_inis(r)
-  result.iniChanged = {}
-  result.iniRestored = {}
-  for _, name in ipairs(TRIAL_INIS) do
-    if inis[name] ~= st.ini[name] then
-      local rows = {}
-      local old = {}
-      for line in (st.ini[name] or ''):gmatch('[^\r\n]+') do
-        old[line] = true
-      end
-      for line in (inis[name] or ''):gmatch('[^\r\n]+') do
-        if not old[line] then
-          rows[#rows + 1] = line:sub(1, 200)
-          if #rows >= 5 then break end
-        end
-      end
-      result.iniChanged[#result.iniChanged + 1] = { file = name, newLines = rows }
-      if TRIAL_RESTORE[name] and st.ini[name] then
-        local f = io.open(r.GetResourcePath() .. '/' .. name, 'wb')
-        if f then
-          f:write(st.ini[name])
-          f:close()
-          result.iniRestored[#result.iniRestored + 1] = name
-        end
-      end
-    end
-  end
-  local dirs = trial_dirs(r, proj)
-  result.dirChanged = {}
-  for where, names in pairs(dirs) do
-    local old = {}
-    for _, n in ipairs(st.dirs[where] or {}) do
-      old[n] = true
-    end
-    local now2 = {}
-    for _, n in ipairs(names) do
-      now2[n] = true
-      if not old[n] then
-        result.dirChanged[#result.dirChanged + 1] = { where = where, added = n }
-      end
-    end
-    for n in pairs(old) do
-      if not now2[n] then
-        result.dirChanged[#result.dirChanged + 1] = { where = where, removed = n }
-      end
-    end
-  end
-  return result
-end
-
--- Checked at use: every ordinary run_action reads the same fingerprint before and after the command and returns what differs,
--- so an action registered by kind is confirmed on the real target of the real request.
 local function observe_begin(r, proj)
   return {
-    fp = trial_fingerprint(r, proj),
-    undo = trial_undo(r, proj),
+    fp = snap_fingerprint(r, proj),
+    undo = snap_undo(r, proj),
     sc = r.GetProjectStateChangeCount(proj),
-    tg = trial_toggles(r)
+    tg = snap_toggles(r)
   }
 end
 
 local function observe_end(r, proj, st, id)
-  local fp = trial_fingerprint(r, proj)
+  local fp = snap_fingerprint(r, proj)
   local changed, details = {}, {}
-  for _, k in ipairs(TRIAL_CATEGORIES) do
+  for _, k in ipairs(SNAP_CATEGORIES) do
     if fp[k] ~= st.fp[k] then
       changed[#changed + 1] = k
-      details[k] = trial_diff(st.fp[k], fp[k])
+      details[k] = snap_diff(st.fp[k], fp[k])
     end
   end
-  local u0, u1 = st.undo, trial_undo(r, proj)
+  local u0, u1 = st.undo, snap_undo(r, proj)
   local sc = r.GetProjectStateChangeCount(proj)
   local newUndo = (u0.count ~= nil and (u1.count ~= u0.count or u1.current ~= u0.current or u1.time ~= u0.time))
     or (u0.count == nil and (u1.label ~= u0.label or sc ~= st.sc))
-  local now = trial_toggles(r)
+  local now = snap_toggles(r)
   local diff = {}
   for tid, v in pairs(now) do
     if st.tg[tid] ~= v and tid ~= id then
@@ -1105,101 +821,6 @@ local function observe_end(r, proj, st, id)
       ids = { table.unpack(diff, 1, math.min(#diff, 20)) }
     }
   }
-end
-
--- An extension action whose source can show a prompt, a message or a window is put into the main window's message queue instead
--- of being called, so a window that waits for input never stops the bridge; action_finish then reads what changed.
-local action_pending = {}
-
-M.action_finish = function(p, h)
-  local r = h.reaper
-  local proj = project(r, p, true)
-  local st = assert(
-    action_pending[p.token],
-    'Unknown action token (already finished or the bridge was reloaded)'
-  )
-  if not p.peek then
-    action_pending[p.token] = nil
-  end
-  return {
-    action = st.row,
-    posted = true,
-    toggleBefore = st.row.toggle,
-    toggleAfter = r.GetToggleCommandStateEx(st.row.section, st.row.id),
-    observed = observe_end(r, proj, st, st.row.id),
-    dialogOpen = trial_main_disabled(r),
-    contextAfter = action_context(r, proj),
-    extension = st.extension,
-    stateChangeCount = r.GetProjectStateChangeCount(proj),
-    guiOperations = 0
-  }
-end
-
-M.extension_trial = function(p, h)
-  local r = h.reaper
-  if p.phase == 'fingerprint' then
-    local proj = project(r, p, false)
-    return {
-      fingerprint = trial_sums(trial_fingerprint(r, proj)),
-      context = action_context(r, proj),
-      stateChangeCount = r.GetProjectStateChangeCount(proj),
-      toggleSnapshot = p.includeToggles and trial_toggle_sum(trial_toggles(r)) or nil
-    }
-  end
-  if p.phase == 'finish' then
-    local proj = project(r, p, true)
-    return trial_finish(r, h, proj, p.token)
-  end
-  assert(p.phase == 'begin', 'phase must be begin, finish or fingerprint')
-  local proj = project(r, p, true)
-  assert(type(p.action) == 'string' and p.action:sub(1, 1) == '_', 'Named ID required')
-  local row = find_action(r, { action = p.action, section = 0 }, ext_allowlist(r, h, true))
-  assert(row.extension, 'Not an extension action')
-  local entry = ext_authorize(r, h, { action = p.action, verifyExtension = true }, row)
-  assert(entry.trial == true, 'Only an action on trial is checked this way')
-  if row.dialog or row.contextDependent or row.script or row.custom or row.lifecycle then
-    return {
-      refused = 'flagged',
-      flags = {
-        dialog = row.dialog,
-        contextDependent = row.contextDependent,
-        script = row.script,
-        custom = row.custom,
-        lifecycle = row.lifecycle
-      }
-    }
-  end
-  local mode = p.mode or 'direct'
-  local st = {
-    action = p.action,
-    id = row.id,
-    mode = mode,
-    fp = trial_fingerprint(r, proj),
-    ctx = action_context(r, proj),
-    toggle = row.toggle,
-    undo = trial_undo(r, proj),
-    sc = r.GetProjectStateChangeCount(proj),
-    tg = trial_toggles(r),
-    ini = trial_inis(r),
-    dirs = trial_dirs(r, proj)
-  }
-  local token = string.format('%s-%d', tostring(r.time_precise()), row.id)
-  trial_pending[token] = st
-  if mode == 'post' then
-    assert(r.APIExists('JS_WindowMessage_Post') and r.GetMainHwnd, 'js_ReaScriptAPI is needed to post the command')
-    assert(r.JS_WindowMessage_Post(r.GetMainHwnd(), 'WM_COMMAND', row.id, 0, 0, 0), 'Posting the command failed')
-    return {
-      token = token,
-      posted = true,
-      fingerprintBefore = trial_sums(st.fp),
-      contextBefore = st.ctx,
-      toggleBefore = st.toggle,
-      undoBefore = st.undo,
-      stateChangeBefore = st.sc
-    }
-  end
-  r.Main_OnCommandEx(row.id, 0, proj)
-  return trial_finish(r, h, proj, token)
 end
 
 M.run_action = function(p, h)
@@ -1233,14 +854,14 @@ M.run_action = function(p, h)
       assert(v == p.expectedContext[k][i], 'Action selection identity changed')
     end
   end
-  assert(not row.lifecycle, 'Use project tool for project lifecycle')
-  assert(not row.script and not row.custom, 'Uninspected scripts/custom macros need a separately registered operation')
+  assert(not row.lifecycle, 'Use ops.project for project lifecycle')
+  assert(not row.script and not row.custom, 'Scripts and custom actions are not run by core.run_action')
   local entry = nil
   if row.extension then
     entry = ext_authorize(r, h, p, row)
   end
-  -- The owner's decision (2026-11-25): actions that act on what is under the mouse pointer, has focus or was last touched are registered too.
-  -- The caller sets the target first and states that with acknowledgeRisk:true.
+  -- Actions that act on what is under the mouse pointer, has focus or was last touched run only after the caller has set that
+  -- target and states that with acknowledgeRisk:true.
   assert(
     not row.contextDependent or entry or p.acknowledgeRisk == true,
     'This action acts on what is under the mouse pointer, has focus or was last touched: set that target first (JS_Mouse_SetPosition, JS_Window_SetFocus) and pass acknowledgeRisk:true'
@@ -1426,7 +1047,7 @@ M.run_action = function(p, h)
       and row.id ~= 40023
       and row.id ~= 40026
       and row.id ~= 40897,
-    'Use the dedicated transport/project/save tool'
+    'Use core.transport, ops.project or core.save_project'
   )
   if row.section == 0 and row.id == 40294 then
     local t = touched_track(r, proj)
@@ -1613,24 +1234,6 @@ M.run_action = function(p, h)
   end
   local undoBefore = r.Undo_CanUndo2(proj)
   local watch = p.observe ~= false and observe_begin(r, proj) or nil
-  if entry and entry.dispatch == 'post' and row.section == 0 and not entry.trial then
-    assert(
-      r.APIExists('JS_WindowMessage_Post') and r.GetMainHwnd,
-      'js_ReaScriptAPI is needed to send this action without waiting'
-    )
-    local st = watch or observe_begin(r, proj)
-    st.row = row
-    st.extension = {
-      library = entry.library,
-      class = entry.class,
-      gate = entry.gate or 'open',
-      dispatch = 'post'
-    }
-    local token = string.format('%s-%d', tostring(r.time_precise()), row.id)
-    action_pending[token] = st
-    assert(r.JS_WindowMessage_Post(r.GetMainHwnd(), 'WM_COMMAND', row.id, 0, 0, 0), 'Posting the command failed')
-    return { action = row, posted = true, token = token }
-  end
   -- The native action records its own undo point, exactly as when pressed by the user.
   -- A forced wrapper (-1 flags) marked projects dirty even for view-only actions.
   if row.section == 0 or row.section == 100 then
@@ -1674,263 +1277,7 @@ M.run_action = function(p, h)
     undoAfter = r.Undo_CanUndo2(proj),
     observed = observed,
     contextAfter = action_context(r, proj),
-    extension = entry and {
-      library = entry.library,
-      class = entry.class,
-      gate = entry.gate or 'open',
-      trial = entry.trial == true
-    } or nil,
     stateChangeCount = r.GetProjectStateChangeCount(proj),
-    guiOperations = 0
-  }
-end
-
--- Explicit experimental batch: only previously verified, sound-neutral display toggles.
--- Every execution, including restoration, goes through the ordinary guarded action path.
-local DISPLAY_TOGGLE_BATCH = {
-  [40258] = { 'View: Toggle displaying labels above/within media items', 'labelitems2', 8 },
-  [40651] = { 'View: Toggle show/hide item labels', 'itemtexthide', 1 },
-  [40691] = { 'View: Toggle show media cues in items', 'cueitems', 1 },
-  [43642] = { 'View: Toggle show/hide media item timebase buttons', 'itemicons', 4194304 },
-  [43643] = { 'View: Toggle show/hide media item timebase buttons if overridden for the track or item', 'itemicons', 8388608 },
-}
-
-local function batch_equal(a, b)
-  if type(a) ~= type(b) then return false end
-  if type(a) ~= 'table' then return a == b end
-  for k, v in pairs(a) do
-    if not batch_equal(v, b[k]) then return false end
-  end
-  for k in pairs(b) do
-    if a[k] == nil then return false end
-  end
-  return true
-end
-
-local function batch_diff(a, b)
-  local out = {}
-  for k, v in pairs(a) do
-    if not batch_equal(v, b[k]) then
-      out[k] = { before = v, after = b[k] }
-    end
-  end
-  for k, v in pairs(b) do
-    if a[k] == nil then
-      out[k] = { after = v }
-    end
-  end
-  return out
-end
-
-M.run_display_toggle_batch = function(p, h)
-  local r = h.reaper
-  local proj = project(r, p, true)
-  assert(
-    type(p.actions) == 'table' and #p.actions >= 1 and #p.actions <= 5,
-    'Expected one to five approved display switches'
-  )
-  assert(
-    type(p.observationSettings) == 'table' and #p.observationSettings > 50,
-    'Observed numeric settings required'
-  )
-  local ids, seen = {}, {}
-  for _, request in ipairs(p.actions) do
-    assert(
-      type(request) == 'table'
-        and type(request.id) == 'number'
-        and DISPLAY_TOGGLE_BATCH[request.id]
-        and not seen[request.id],
-      'Unapproved or duplicate display switch'
-    )
-    local policy = DISPLAY_TOGGLE_BATCH[request.id]
-    seen[request.id] = true
-    ids[#ids + 1] = request.id
-    assert(
-      request.name == policy[1]
-        and (request.expectedToggle == 0 or request.expectedToggle == 1)
-        and type(request.expectedSetting) == 'string',
-      'Expected identity, toggle and setting required'
-    )
-    local keyFound = false
-    for _, key in ipairs(p.observationSettings) do
-      if key == policy[2] then
-        keyFound = true
-      end
-    end
-    assert(keyFound, 'Required configuration key is not monitored')
-  end
-  local function snap()
-    return M.get_action_snapshot({
-      expectedProject = p.expectedProject,
-      expectedProjectId = p.expectedProjectId,
-      section = 'main',
-      actions = ids,
-      observationSettings = p.observationSettings,
-      includeLoop = true
-    }, h)
-  end
-  local function stable(s)
-    return {
-      fingerprint = s.fingerprint,
-      config = s.numericConfiguration,
-      context = s.context,
-      loop = s.loopRange
-    }
-  end
-  local initial = snap()
-  assert(
-    initial.stateChangeCount == p.expectedStateChangeCount and batch_equal(initial.context, p.expectedContext),
-    'Initial action state or context changed'
-  )
-  for i, request in ipairs(p.actions) do
-    local action, policy = initial.actions[i], DISPLAY_TOGGLE_BATCH[request.id]
-    assert(
-      action.id == request.id
-        and action.section == 0
-        and action.name == policy[1]
-        and not action.namedId
-        and not action.extension
-        and not action.script
-        and not action.custom
-        and not action.dialog
-        and not action.lifecycle
-        and not action.contextDependent,
-      'Action identity or safety changed'
-    )
-    assert(
-      action.toggle == request.expectedToggle and initial.numericConfiguration[policy[2]] == request.expectedSetting,
-      'Action toggle or setting changed'
-    )
-    assert(math.tointeger(tonumber(request.expectedSetting)), 'Configuration value is not an integer')
-  end
-  local results = {}
-  local aborted = false
-  local executed = 0
-  for i, request in ipairs(p.actions) do
-    local policy = DISPLAY_TOGGLE_BATCH[request.id]
-    local before = snap()
-    local current = before.actions[i]
-    if current.toggle ~= request.expectedToggle
-      or before.numericConfiguration[policy[2]] ~= request.expectedSetting
-      or not batch_equal(stable(initial), stable(before))
-    then
-      results[#results + 1] = {
-        action = request.id,
-        name = request.name,
-        notExecuted = true,
-        reason = 'State changed before action'
-      }
-      aborted = true
-      break
-    end
-    local function invoke(s)
-      local row = s.actions[i]
-      return M.run_action({
-        expectedProject = p.expectedProject,
-        expectedProjectId = p.expectedProjectId,
-        section = 'main',
-        action = request.id,
-        expectedStateChangeCount = s.stateChangeCount,
-        expectedContext = s.context,
-        expectedToggle = row.toggle,
-        inspectedNativeName = row.name
-      }, h)
-    end
-    executed = executed + 1
-    local ok, err = pcall(invoke, before)
-    local readOk, after = pcall(snap)
-    if not readOk then
-      results[#results + 1] = {
-        action = request.id,
-        name = request.name,
-        reason = 'Readback failed after action: ' .. tostring(after),
-        actionError = not ok and tostring(err) or nil
-      }
-      aborted = true
-      break
-    end
-    local restoreOk, restoreErr = true, nil
-    if after.actions[i].toggle ~= request.expectedToggle then
-      restoreOk, restoreErr = pcall(invoke, after)
-    end
-    local finalOk, restored = pcall(snap)
-    if not finalOk then
-      results[#results + 1] = {
-        action = request.id,
-        name = request.name,
-        before = before,
-        after = after,
-        reason = 'Readback failed after restoration: ' .. tostring(restored),
-        actionError = not ok and tostring(err) or nil,
-        restoreError = not restoreOk and tostring(restoreErr) or nil
-      }
-      aborted = true
-      break
-    end
-    local changes = batch_diff(before.numericConfiguration, after.numericConfiguration)
-    local others = true
-    for j, a in ipairs(before.actions) do
-      if j ~= i and a.toggle ~= after.actions[j].toggle then
-        others = false
-      end
-    end
-    local rawAfter = after.numericConfiguration[policy[2]]
-    local afterNumber = rawAfter and tonumber(rawAfter)
-    local afterInt = afterNumber and math.tointeger(afterNumber)
-    local settingMatched = afterInt ~= nil and (math.tointeger(tonumber(request.expectedSetting)) ~ afterInt) == policy[3]
-    for key in pairs(changes) do
-      if key ~= policy[2] then
-        settingMatched = false
-      end
-    end
-    local unchanged = batch_equal(before.fingerprint, after.fingerprint)
-      and batch_equal(before.context, after.context)
-      and batch_equal(before.loopRange, after.loopRange)
-      and others
-    local returned = batch_equal(stable(before), stable(restored))
-      and restored.actions[i].toggle == request.expectedToggle
-    for j, a in ipairs(before.actions) do
-      if a.toggle ~= restored.actions[j].toggle then
-        returned = false
-      end
-    end
-    local expected = {
-      toggled = 1 - request.expectedToggle,
-      settingMatched = true,
-      projectPreserved = true,
-      restored = true
-    }
-    local actual = {
-      toggled = after.actions[i].toggle,
-      settingMatched = settingMatched and true or false,
-      projectPreserved = unchanged,
-      restored = returned
-    }
-    local passed = ok and restoreOk and batch_equal(expected, actual)
-    results[#results + 1] = {
-      action = request.id,
-      name = request.name,
-      expected = expected,
-      actual = actual,
-      settings = changes,
-      projectDiff = batch_diff(before.fingerprint, after.fingerprint),
-      before = before,
-      after = after,
-      restored = restored,
-      verified = passed,
-      actionError = not ok and tostring(err) or nil,
-      restoreError = not restoreOk and tostring(restoreErr) or nil
-    }
-    if not passed then
-      aborted = true
-      break
-    end
-  end
-  return {
-    results = results,
-    aborted = aborted,
-    requested = #p.actions,
-    executed = executed,
     guiOperations = 0
   }
 end

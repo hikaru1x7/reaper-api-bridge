@@ -241,59 +241,6 @@ function M.preferences(r)
   }
 end
 
-function M.option_window(r, titles, wndClass, exact, controls, label)
-  local required = {
-    'JS_Window_ListFind', 'JS_Window_HandleFromAddress', 'JS_Window_AddressFromHandle',
-    'JS_Window_GetParent', 'JS_Window_IsVisible', 'JS_Window_GetClassName',
-    'JS_Window_GetTitle', 'JS_Window_FindChildByID', 'JS_WindowMessage_Send',
-    'BR_Win32_GetPrivateProfileString',
-  }
-  for _, apiName in ipairs(required) do
-    assert(r.APIExists(apiName), 'Window option requires ' .. apiName)
-  end
-
-  local main = r.GetMainHwnd()
-  local found = {}
-  for _, prefix in ipairs(titles) do
-    local count, list = r.JS_Window_ListFind(prefix, exact)
-    assert(count >= 0, 'Could not read REAPER windows')
-    for address in list:gmatch('[^,]+') do
-      local window = r.JS_Window_HandleFromAddress(address)
-      if window and window ~= main and r.JS_Window_IsVisible(window)
-        and r.JS_Window_GetClassName(window) == wndClass
-        and r.JS_Window_GetTitle(window):sub(1, #prefix) == prefix
-      then
-        local parent = window
-        for _ = 1, 16 do
-          parent = r.JS_Window_GetParent(parent)
-          if not parent then break end
-          if parent == main then
-            local matches = true
-            for ctrlId, className in pairs(controls) do
-              local child = r.JS_Window_FindChildByID(window, ctrlId)
-              if not child or r.JS_Window_GetClassName(child) ~= className then
-                matches = false
-                break
-              end
-            end
-            if matches then found[window] = true end
-            break
-          end
-        end
-      end
-    end
-  end
-
-  local window = next(found)
-  assert(window and not next(found, window), 'Open one unambiguous ' .. label .. ' before reading or changing its options')
-  return window
-end
-
-function M.option_word(r, section, key, default)
-  local _, value = r.BR_Win32_GetPrivateProfileString(section, key, default, r.get_ini_file())
-  return assert(math.tointeger(tonumber(value)), 'Window setting is not an integer: ' .. key)
-end
-
 function M.fx_entries(r, obj, prefix, isMaster)
   local out, seen = {}, {}
   local function add(index, location, parent, depth)
@@ -427,7 +374,7 @@ end
 
 function M.sound_context(r, host, p, extension)
   assert(type(p.token) == 'string' and p.token:match('^[%w%-]+$') and #p.token <= 64, 'Invalid transfer token')
-  local dir = r.GetResourcePath() .. '/Scripts/reaper-control/ipc/'
+  local dir = r.GetResourcePath() .. '/Scripts/reaper-api-bridge/ipc/'
   local ctx = {
     plan = host.plan,
     dir = dir,

@@ -9,7 +9,7 @@ return function(common)
       local ok, name = host.reaper[prefix .. '_GetPreset'](obj, fx, '')
       assert(ok and name == p.expectedPreset, 'FX preset changed')
     end
-    return dofile(host.reaper.GetResourcePath() .. '/Scripts/reaper-control/fx-parameters.lua')
+    return dofile(host.reaper.GetResourcePath() .. '/Scripts/reaper-api-bridge/fx-parameters.lua')
       .bind(common.fx_target, common.fx_entries)(p, host)
   end
 

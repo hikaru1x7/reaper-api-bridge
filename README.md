@@ -1,14 +1,23 @@
 # REAPER API Bridge
 
-[![REAPER APIs: 879](https://img.shields.io/badge/REAPER_APIs-879-2563eb?style=flat-square)](#reaper-core-all-879-public-apis) [![VST3: Fast Batch Catalog](https://img.shields.io/badge/VST3-Fast_Batch_Catalog-0891b2?style=flat-square)](#vst3-plugins-fast-batch-cataloging-and-control) [![AI and MCP Ready](https://img.shields.io/badge/AI_%26_MCP-Ready-7c3aed?style=flat-square)](#ai-agents-and-mcp-integration)
+[![REAPER APIs: 879](https://img.shields.io/badge/REAPER_APIs-879-2563eb?style=flat-square)](#reaper-core-879-public-apis) [![VST3: Fast Batch Catalog](https://img.shields.io/badge/VST3-Fast_Batch_Catalog-0891b2?style=flat-square)](#vst3-plugins-fast-batch-cataloging-and-control) [![AI and MCP Ready](https://img.shields.io/badge/AI_%26_MCP-Ready-7c3aed?style=flat-square)](#ai-agents-and-mcp-integration)
 
-REAPER API Bridge lets you control REAPER and VST3 plugins from AI agents, MCP servers, and scripts using only REAPER's built-in Lua and the Python standard library. It pairs a fast execution bridge covering all 879 REAPER public APIs with a sub-second VST3 batch cataloger, a CLI controller, and a drop-in AI Agent Skill.
+REAPER API Bridge lets AI agents, MCP servers, and scripts control REAPER and VST3 plugins through local JSON files. It runs inside REAPER as a Lua ReaScript, uses REAPER's built-in Python for C++-only functions, and maps the 879 public APIs of REAPER's API list to bridge commands. It also includes a fast VST3 batch cataloger, a CLI controller, and a drop-in AI Agent Skill.
 
 <br>
 
-## REAPER Core: All 879 Public APIs
+## Requirements
 
-Every public API exposed by REAPER runs directly inside REAPER without third-party DAW extensions or UI clicking:
+- **REAPER 7 or later on Windows x64.** Tested on REAPER 7.86 (Windows x64); the 879 APIs are that version's public API list, so functions added in later REAPER versions are not mapped yet. macOS and Linux are not supported: file, render, and project commands take Windows paths, and the C++ bridge is Windows-only.
+- **Node.js 18+** for the one-command installer and **Python 3** for the VST3 CLI and the example client.
+- **Python enabled in REAPER** (**Preferences → Plug-ins → ReaScript → Enable Python**) for the 145 C++ SDK functions.
+- **Optional extensions:** most commands use REAPER's own API only. js_ReaScriptAPI is needed to pass or return window handles (HWND) through `ops.native_api` (for example `GetMainHwnd` or `MIDIEditor_GetActive`), for `ops.bitmap`, and for the `prepareWindowSection` option of `core.run_action`. SWS is needed for `ops.alternate_numeric`; `ops.settings` also uses it, when installed, to read numeric settings that have no text form.
+
+<br>
+
+## REAPER Core: 879 Public APIs
+
+These APIs run inside REAPER without clicking through its UI:
 
 | Music Production Task | Examples of What You Can Automate | Layer |
 |---|---|---|
@@ -16,12 +25,13 @@ Every public API exposed by REAPER runs directly inside REAPER without third-par
 | **MIDI & Arrangement** | Write or edit chord progressions, basslines, drum patterns, velocity, CC curves, items & takes | Lua |
 | **Automation & Song Structure** | Write volume/pan/FX automation curves, tempo changes, time signatures, Intro/Verse/Chorus markers & regions | Lua |
 | **Audio & Stems Export** | Drop audio files onto tracks, check loudness/peaks, configure render settings, export 2-mix or stems | Lua |
-| **FX Chains & Workflow** | Insert/bypass/reorder FX chains, run any REAPER action, switch layouts/themes, wrap edits in undo blocks | Lua |
-| **Low-Level C++ SDK APIs** | Direct PCM audio sources, preview playback, audio hooks, local OSC, and C++ SDK-only functions | Python Bridge (Windows x64) |
+| **FX Chains & Workflow** | Insert/bypass/reorder FX chains, run REAPER actions, switch layouts/themes, wrap edits in undo blocks | Lua |
+| **Low-Level C++ SDK APIs** | Direct PCM audio sources, preview playback, audio hooks, local OSC, and C++ SDK-only functions | Python Bridge |
 
-- **Fast Execution Architecture**: **620** APIs via a typed Lua dispatcher ([`lua/ops_lib/native_api/`](lua/ops_lib/native_api/init.lua)), **114** dedicated & guarded Lua handlers, and **145** C++ SDK-only APIs via [`python/native-bridge.py`](python/native-bridge.py) (`plugin_getapi`).
-- **Platform Support**: All **734 Lua APIs** and the **VST3 workflow** run on Windows, macOS, and Linux (REAPER built-in Lua + Python 3 stdlib). The **145 C++ SDK Python Bridge APIs** require **Windows x64** with Python enabled in REAPER (**Preferences → Plug-ins → ReaScript → Enable Python**).
-- **Code-Linked API Reference**: Browse all 879 APIs by category with English descriptions and direct links to the exact implementation lines in [`docs/API_INDEX.md`](docs/API_INDEX.md).
+- **Execution layers**: **620** APIs through the typed Lua dispatcher `ops.native_api` ([`lua/ops_lib/native_api/`](lua/ops_lib/native_api/init.lua)), **114** through dedicated, guarded Lua commands, and **145** C++ SDK-only functions through the Python bridge ([`python/native-bridge.py`](python/native-bridge.py), `plugin_getapi`).
+- **Live test**: 860 APIs passed a live test on a running REAPER. 12 open a modal dialog that waits for a person; the test confirmed that they exist and that the bridge refuses them without `write: true`. 6 joystick functions were not tested because no joystick was connected, and 1 deprecated function was only checked to exist. See [Live Test Status](docs/API_INDEX.md#live-test-status).
+- **Actions**: `core.run_action` runs REAPER's own actions. Actions added by extensions (SWS, ReaPack, ...) are refused.
+- **API reference**: [`docs/API_INDEX.md`](docs/API_INDEX.md) lists every API by category with the bridge command that runs it and a link to its code. [`docs/COMMANDS.md`](docs/COMMANDS.md) lists the commands and the parameters they read.
 
 <br>
 
@@ -54,7 +64,7 @@ On top of REAPER's 879 core APIs, this repo includes a dedicated CLI workflow fo
 Both REAPER's 879 core APIs and the VST3 workflow are built to plug straight into AI agents and MCP tooling:
 
 - **Drop-In AI Agent Skill (VST3)**: Installed automatically during [Installation](#installation) (or manually from [`skills/vst3-public-mcp/`](skills/vst3-public-mcp/SKILL.md)) for Claude Code, Codex, Antigravity, or any Agent Skill-compatible tool so the agent can catalog your installed VST3s once and dial in EQ, compression, reverb, or synth parameters on request.
-- **Custom MCP Servers & LLM Runners (All 879 APIs)**: Use [`docs/PROTOCOL.md`](docs/PROTOCOL.md), machine-readable schemas in [`catalog/`](catalog/api-catalog.json), and [`examples/minimal_client.py`](examples/minimal_client.py) to expose any REAPER API over local JSON files in Python, TypeScript, Go, Rust, or any other language.
+- **Custom MCP Servers & LLM Runners (879 APIs)**: Use [`docs/PROTOCOL.md`](docs/PROTOCOL.md), [`docs/COMMANDS.md`](docs/COMMANDS.md), machine-readable schemas in [`catalog/`](catalog/api-catalog.json), and [`examples/minimal_client.py`](examples/minimal_client.py) to expose REAPER's APIs over local JSON files in Python, TypeScript, Go, Rust, or any other language.
 
 > [!TIP]
 > **Example AI prompts once connected:**
@@ -66,17 +76,15 @@ Both REAPER's 879 core APIs and the VST3 workflow are built to plug straight int
 
 ## Installation
 
-Requires REAPER 7.x, Node.js 18+ (for the one-command installer), and Python 3 (for the VST3 CLI / example client).
-
 ```bash
 npx --allow-git=root github:hikaru1x7/reaper-api-bridge
 ```
 
-> On npm 11 or earlier, `npx github:hikaru1x7/reaper-api-bridge` also works directly.
+> On npm 11 or earlier, `npx github:hikaru1x7/reaper-api-bridge` also works directly. From WSL or another system, add `--reaper-path <Windows REAPER resource folder>`.
 
-Then load and run `reaper-control-start.lua` inside REAPER (**Actions → Show action list → New action → Load ReaScript...**, then click **Run**).
+Then load and run `reaper-api-bridge-start.lua` inside REAPER (**Actions → Show action list → New action → Load ReaScript...**, then click **Run**).
 
-- Automatically installs the REAPER Lua/Python bridge, startup script, and the `vst3-public-mcp` AI agent skill (zero external dependencies).
+- Installs the bridge into `Scripts/reaper-api-bridge/`, the startup script `Scripts/reaper-api-bridge-start.lua`, and the `vst3-public-mcp` AI agent skill. The installer uses only Node.js built-in modules.
 - Options: `--reaper-path <dir>`, `--skill auto|claude|codex|agents|all|none`, `--skill-dir <dir>`, `--dry-run`.
 
 <br>
@@ -91,7 +99,7 @@ flowchart LR
   Skill -->|"JSON files"| Bridge
   Scripts["Scripts (any language)"] -->|"JSON files"| Bridge
   Bridge --> Lua["Lua Engine (734 APIs + VST3 Scanner)"]
-  Bridge --> Py["Python Bridge (145 C++ SDK APIs, Win x64)"]
+  Bridge --> Py["Python Bridge (145 C++ SDK APIs)"]
   Lua --> REAPER["REAPER & VST3 Plugins"]
   Py --> REAPER
 ```

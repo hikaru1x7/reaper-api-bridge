@@ -2,7 +2,7 @@
 
 return function(common)
   local M = {}
-  local NATIVE_NS = 'reaper_control_native'
+  local NATIVE_NS = 'reaper_api_bridge_native'
 
   local function native_script(r, slot)
     local enabled, value = r.get_config_var_string('reascript')
@@ -10,7 +10,7 @@ return function(common)
       enabled and tonumber(value) and (tonumber(value) & 1) == 1,
       'Enable Python in REAPER ReaScript preferences (C++ SDK bridge requires REAPER Python)'
     )
-    local script = r.GetResourcePath() .. '/Scripts/reaper-control/native-bridge' .. (slot == 'a' and '' or '-' .. slot) .. '.py'
+    local script = r.GetResourcePath() .. '/Scripts/reaper-api-bridge/native-bridge' .. (slot == 'a' and '' or '-' .. slot) .. '.py'
     assert(r.file_exists(script), 'native-bridge.py is not installed (run the REAPER API Bridge installer)')
     local id = r.AddRemoveReaScript(true, 0, script, false)
     assert(id > 0, 'Cannot register native-bridge.py')
@@ -149,13 +149,8 @@ return function(common)
     local _, path, id = common.current(r)
     assert(path == p.expectedProject and id == p.expectedProjectId, 'Project changed')
     assert(type(p.request) == 'string' and #p.request < 4096 and not p.request:find('[\r\n]'), 'Invalid request')
-    local kind = ({
-      MCP_Preview = 'preview',
-      MCP_Peaks = 'peaks',
-      MCP_AudioHook = 'audio',
-      MCP_Internal = 'internal',
-    })[p.api]
-    assert(kind, 'Unknown bridge request')
+    local kind = ({ preview = 'preview', peaks = 'peaks', audio = 'audio', internal = 'internal' })[p.api]
+    assert(kind, 'api must be preview, peaks, audio or internal')
     local status, output = native_call(r, kind, p.request):match('^(%-?%d+)\n(.*)$')
     return { status = tonumber(status), output = output }
   end

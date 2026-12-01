@@ -1,8 +1,8 @@
--- REAPER ops module entry point (installed as Scripts/reaper-control/ops.lua).
+-- REAPER ops module entry point (installed as Scripts/reaper-api-bridge/ops.lua).
 -- Assembles the modular Lua handlers from ops_lib/ while preserving exact
 -- command names for bridge.lua.
 
-local libRoot = reaper.GetResourcePath() .. '/Scripts/reaper-control/ops_lib/'
+local libRoot = reaper.GetResourcePath() .. '/Scripts/reaper-api-bridge/ops_lib/'
 local common = dofile(libRoot .. 'common.lua')
 
 local handlers = {

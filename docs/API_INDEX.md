@@ -1,14 +1,25 @@
 # REAPER Public API Index
 
-Complete executable mapping for **879 REAPER public APIs**.
+Executable mapping for the **879 public APIs** in REAPER's API list (`catalog/native-sdk-functions.json` records the REAPER version the list was read from). Each row names the bridge command that runs the API ([commands](COMMANDS.md)) and links to its code.
 
 ## Execution Architecture Summary
 
-| Layer | Count | Entry Code | Platform & Role |
+| Layer | Count | Entry Code | Role |
 |---|---:|---|---|
-| Lua Typed Dispatcher (`native_api`) | 620 | [`lua/ops_lib/native_api/init.lua`](../lua/ops_lib/native_api/init.lua) | Windows / macOS / Linux. Type-checked, GUID-safe, Undo-wrapped batch execution with readback & rollback |
-| Lua Dedicated & Guarded Handlers | 114 | [`lua/core.lua`](../lua/core.lua), [`lua/files.lua`](../lua/files.lua), [`lua/ops_lib/handlers/project.lua`](../lua/ops_lib/handlers/project.lua) | Windows / macOS / Linux. Safe high-level handlers for transport, rendering, settings, shortcuts, and audio processing |
-| Python Bridge (C++ SDK Only) | 145 | [`python/native_bridge/ccall.py`](../python/native_bridge/ccall.py) | Windows x64 + REAPER Python enabled. Typed `plugin_getapi` dispatcher for C++ SDK functions not exposed to Lua |
+| Lua Typed Dispatcher (`ops.native_api`) | 620 | [`lua/ops_lib/native_api/init.lua`](../lua/ops_lib/native_api/init.lua) | Type-checked, GUID-safe, Undo-wrapped batch execution with readback & rollback |
+| Lua Dedicated & Guarded Commands | 114 | [`lua/core.lua`](../lua/core.lua), [`lua/files.lua`](../lua/files.lua), [`lua/ops_lib/handlers/project.lua`](../lua/ops_lib/handlers/project.lua) | Safe high-level commands for transport, rendering, settings, shortcuts, and audio processing |
+| Python Bridge (C++ SDK Only) | 145 | [`python/native_bridge/ccall.py`](../python/native_bridge/ccall.py) | Needs Python enabled in REAPER. Typed `plugin_getapi` dispatcher for C++ SDK functions not exposed to Lua |
+
+All layers run on REAPER 7 or later for Windows x64.
+
+## Live Test Status
+
+| Status | APIs | Meaning |
+|---|---:|---|
+| `PASS_LIVE` | 860 | Passed the live test on a running REAPER (Windows x64): the API, or the bridge command that runs it, was called and its result checked. |
+| `PASS_GUARDED_MODAL` | 12 | Opens a modal dialog that waits for a person. The test confirmed that the API exists and that the bridge refuses it without `write: true`, so a test call never blocks REAPER. |
+| `SKIPPED_NO_HARDWARE` | 6 | Needs a joystick handle. Not tested because no joystick was connected (`joystick_create` returned nil). |
+| `PASS_API_EXISTS_ONLY` | 1 | Only confirmed to exist. `GetAudioAccessorHash` is deprecated in favor of `AudioAccessorStateChanged`. |
 
 ## Category Tables
 

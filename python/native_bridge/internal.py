@@ -12,7 +12,6 @@ from .reaper_api import (
     api,
     current_project,
     delete_object,
-    getapi,
     k32,
     method,
     pump,
@@ -45,12 +44,6 @@ def menu_texts(menu):
         u32.GetMenuStringW(menu, index, text, 256, 0x400)
         out += '%d:%s\n' % (index, flat(text.value))
     return out
-
-
-def module_file(module):
-    path = ctypes.create_string_buffer(260)
-    k32.GetModuleFileNameA(module, path, 260)
-    return path.value.decode('mbcs', 'replace')
 
 
 def silent_source(seconds):
@@ -110,15 +103,6 @@ def internal_request(payload):
     fields = payload.split('\t')
     op = fields[0]
 
-    if op == 'rva' and len(fields) > 1:
-        address = getapi(fields[1].encode())
-        if not address:
-            return '0\n'
-        module = ctypes.c_void_p()
-        if not k32.GetModuleHandleExA(4 | 2, address, ctypes.byref(module)):
-            return '-1\n'
-        return '1\n%s\t0x%x' % (module_file(module), address - module.value)
-
     if op == 'timer':
         register = api('plugin_register', ctypes.c_int, ctypes.c_char_p, ctypes.c_void_p)
         ticks = [0]
@@ -162,7 +146,7 @@ def internal_request(payload):
 
     if op == 'screenset' and len(fields) > 1:
         mark = ctypes.create_string_buffer(2)
-        identity = ctypes.create_string_buffer(b'reaper_control_native_trial')
+        identity = ctypes.create_string_buffer(b'reaper_api_bridge_screenset')
         if fields[1] == 'new':
             cb_type = ctypes.CFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int)
             callback = cb_type(lambda a, b, c, d, e: 0)

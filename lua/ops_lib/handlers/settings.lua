@@ -341,7 +341,7 @@ return function(common)
       local named = r.ReverseNamedCommandLookup(cmd)
       assert(not named or named == '', "Only REAPER's own dialog actions")
       local row = host.module('core').action_info({ ids = { cmd } }, host).actions[1]
-      assert(row.dialog and row.toggle < 1, row.dialog and 'This dialog is shown now' or 'Not a dialog action; use run_action or a registered tool')
+      assert(row.dialog and row.toggle < 1, row.dialog and 'This dialog is shown now' or 'Not a dialog action; use core.run_action')
       local lower = name:lower()
       assert(
         not (
@@ -580,7 +580,7 @@ return function(common)
         key = f.key,
         persistedValue = f.persistedValue,
         apiReadable = ok,
-        route = f.main and 'settings' or 'configuration_file',
+        route = f.main and 'settings' or 'none',
       }
       if ok then row.value = value end
       out[#out + 1] = row
@@ -591,7 +591,7 @@ return function(common)
       total = #filtered,
       offset = offset,
       settings = out,
-      limitations = 'API readability is not proof that a field is writable or that its meaning has been verified. Non-REAPER sections use configuration_file only while REAPER is closed.',
+      limitations = 'API readability is not proof that a field is writable or that its meaning has been verified. Non-REAPER sections are not edited by this bridge.',
     }
   end
 
@@ -856,9 +856,6 @@ return function(common)
         set_pref('defvzoom', values.newTrackHeightPreset, 1)
       end
       if values.newTrackInput ~= nil then
-        if values.newTrackInput == 6112 then
-          assert(r.GetAppVersion():match('^7%.86/'), 'MIDI default serialization must be verified for this REAPER version')
-        end
         local disk = values.newTrackInput == 6112 and 5088 or values.newTrackInput
         set_pref('deftrackrecinput', disk, 1)
         set_pref('deftrackrecinput', values.newTrackInput, 0)

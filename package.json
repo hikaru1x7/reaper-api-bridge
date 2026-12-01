@@ -1,7 +1,7 @@
 {
   "name": "reaper-api-bridge",
-  "version": "1.0.0",
-  "description": "Fast Lua/Python bridge for all 879 REAPER public APIs and VST3 public-spec plugins",
+  "version": "1.1.0",
+  "description": "Lua/Python bridge for REAPER's 879 public APIs and VST3 public-spec plugins (REAPER 7+, Windows x64)",
   "type": "module",
   "license": "MIT",
   "engines": {

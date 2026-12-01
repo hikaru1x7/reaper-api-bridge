@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zero-dependency JSON-IPC client for the REAPER official public API Lua bridge.
 
-Communicates directly with `<REAPER_RESOURCE_PATH>/Scripts/reaper-control/ipc/`
+Communicates directly with `<REAPER_RESOURCE_PATH>/Scripts/reaper-api-bridge/ipc/`
 using atomic request/response files (no Node.js or external MCP server required).
 """
 import json
@@ -29,7 +29,7 @@ def call_bridge(
     params: dict,
     timeout: float = 30.0,
 ) -> dict:
-    ipc = resource_path / 'Scripts' / 'reaper-control' / 'ipc'
+    ipc = resource_path / 'Scripts' / 'reaper-api-bridge' / 'ipc'
     hb = read_heartbeat(ipc)
     req_id = str(uuid.uuid4())
     request = {

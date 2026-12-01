@@ -21,7 +21,7 @@ local function absolute(path, extension)
 end
 
 local function safe_files(r)
-  return dofile(r.GetResourcePath() .. '/Scripts/reaper-control/safe-files.lua')
+  return dofile(r.GetResourcePath() .. '/Scripts/reaper-api-bridge/safe-files.lua')
 end
 
 local function read(path)
@@ -125,10 +125,6 @@ end
 -- This version uses official configuration APIs and has no SWS/runtime dependency.
 -- See LICENSE at the repository root for full MIT License terms.
 local function with_render_statistics(r, work, onRestore)
-  assert(
-    r.GetAppVersion():match('^7%.'),
-    'REAPER 7.x is required for render-stat preference bits'
-  )
   local readable, raw = r.get_config_var_string('renderclosewhendone')
   local original = readable and math.tointeger(tonumber(raw))
   assert(original, 'Cannot inspect render-stat preferences')
@@ -452,7 +448,7 @@ M.set_render_settings = function(p, h)
 end
 
 M.render_start = function(p, h)
-  local engine = dofile(h.reaper.GetResourcePath() .. '/Scripts/reaper-control/render-engine.lua')
+  local engine = dofile(h.reaper.GetResourcePath() .. '/Scripts/reaper-api-bridge/render-engine.lua')
   local snapshot, work = engine.prepare(p, h, {
     target = target,
     render_state = render_state,
@@ -462,8 +458,7 @@ M.render_start = function(p, h)
   return h.jobs.accept(p, snapshot, work)
 end
 
--- Direct IPC callers also use the durable deferred path. Node's render_project
--- waits on this journal; there is no second synchronous render implementation.
+-- render_project is the same durable job as render_start (see docs/PROTOCOL.md, Rendering Jobs).
 M.render_project = M.render_start
 
 M.get_render_statistics = function(p, h)
@@ -580,7 +575,7 @@ M.insert_audio_file = function(p, h)
   local ext = p.path:match('%.([^%.]+)$') or ''
   assert(
     ext:lower() ~= 'mid' and ext:lower() ~= 'midi',
-    'Use import_midi_file; native InsertMedia can open a MIDI import dialog'
+    'Use processing.import_midi_data; native InsertMedia can open a MIDI import dialog'
   )
   assert(r.IsMediaExtension(ext, false), 'Unsupported media extension')
 
@@ -599,7 +594,7 @@ M.insert_audio_file = function(p, h)
       length = r.TimeMap2_QNToTime(proj, start + length) - p.position
     end
     assert(positive(length), 'Media source has no finite positive duration')
-    assert(r.GetMediaSourceType(source, ''):upper() ~= 'MIDI', 'Use import_midi_file for MIDI sources')
+    assert(r.GetMediaSourceType(source, ''):upper() ~= 'MIDI', 'Use processing.import_midi_data for MIDI sources')
   end
 
   local probe = r.PCM_Source_CreateFromFileEx(p.path, true)

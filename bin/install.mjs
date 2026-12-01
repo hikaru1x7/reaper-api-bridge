@@ -26,8 +26,11 @@ Usage:
   npx --allow-git=root github:hikaru1x7/reaper-api-bridge [options]
   (On npm 11 or earlier: npx github:hikaru1x7/reaper-api-bridge [options])
 
+REAPER API Bridge supports REAPER on Windows x64. From another system (such as WSL),
+pass the Windows REAPER resource folder with --reaper-path.
+
 Options:
-  --reaper-path <dir>   Target REAPER resource directory (auto-detected if omitted)
+  --reaper-path <dir>   Target REAPER resource directory (auto-detected on Windows if omitted)
   --skill <target>      AI skill target: auto (default), claude, codex, agents, all, none
   --skill-dir <dir>     Custom directory where vst3-public-mcp/ skill will be copied
   --dry-run             Show what would be installed without writing files
@@ -72,16 +75,12 @@ function detectReaperResourcePath() {
   if (process.env.REAPER_RESOURCE_PATH) {
     return path.resolve(process.env.REAPER_RESOURCE_PATH);
   }
-  const home = os.homedir();
-  const platform = process.platform;
-  if (platform === 'win32') {
-    const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
-    return path.join(appData, 'REAPER');
+  if (process.platform !== 'win32') {
+    console.error('REAPER API Bridge supports REAPER on Windows x64 only. Pass --reaper-path <Windows REAPER resource folder>.');
+    process.exit(1);
   }
-  if (platform === 'darwin') {
-    return path.join(home, 'Library', 'Application Support', 'REAPER');
-  }
-  return path.join(home, '.config', 'REAPER');
+  const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+  return path.join(appData, 'REAPER');
 }
 
 function resolveSkillTargets(skillOpt, customDir) {
@@ -151,14 +150,14 @@ function main() {
     ? path.resolve(opts.reaperPath)
     : detectReaperResourcePath();
   const scriptsRoot = path.join(reaperRoot, 'Scripts');
-  const controlDir = path.join(scriptsRoot, 'reaper-control');
-  const startScript = path.join(scriptsRoot, 'reaper-control-start.lua');
+  const controlDir = path.join(scriptsRoot, 'reaper-api-bridge');
+  const startScript = path.join(scriptsRoot, 'reaper-api-bridge-start.lua');
   const skillTargets = resolveSkillTargets(opts.skill, opts.skillDir);
 
   const luaCount = copyTree(path.join(PKG_ROOT, 'lua'), controlDir, opts.dryRun);
   const pyCount = copyTree(path.join(PKG_ROOT, 'python'), controlDir, opts.dryRun);
 
-  const startLua = "dofile(reaper.GetResourcePath() .. '/Scripts/reaper-control/bridge.lua')\n";
+  const startLua = "dofile(reaper.GetResourcePath() .. '/Scripts/reaper-api-bridge/bridge.lua')\n";
   if (!opts.dryRun) {
     fs.mkdirSync(scriptsRoot, { recursive: true });
     fs.writeFileSync(startScript, startLua, 'utf8');

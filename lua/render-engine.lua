@@ -169,7 +169,7 @@ function M.prepare(p, h, helpers)
 
   local function execute(checkpoint)
     revalidate()
-    local stage = outputDir .. '/.reaper-control-render-' .. p.jobId
+    local stage = outputDir .. '/.reaper-api-bridge-render-' .. p.jobId
     assert(not entries(r, outputDir)[basename(stage):lower()], 'Render staging directory already exists')
     assert(r.RecursiveCreateDirectory(stage, 0) ~= 0, 'Cannot create render staging directory')
 

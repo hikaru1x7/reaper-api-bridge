@@ -1,9 +1,10 @@
--- REAPER control JSON-IPC bridge.
+-- REAPER API Bridge: JSON-IPC bridge for REAPER 7 or later on Windows x64.
 -- Uses official ReaScript API only; no third-party REAPER MCP server is loaded.
--- Watches Scripts/reaper-control/ipc/ for request-<id>.json files, dispatches
+-- Watches Scripts/reaper-api-bridge/ipc/ for request-<id>.json files, dispatches
 -- them to hot-reloadable Lua handler modules, and writes response-<id>.json.
 
-local root = reaper.GetResourcePath() .. '/Scripts/reaper-control/'
+assert((tonumber(reaper.GetAppVersion():match('^(%d+)%.')) or 0) >= 7, 'REAPER API Bridge requires REAPER 7 or later')
+local root = reaper.GetResourcePath() .. '/Scripts/reaper-api-bridge/'
 local json = dofile(root .. 'json.lua')
 local ipc = root .. 'ipc/'
 reaper.RecursiveCreateDirectory(ipc, 0)

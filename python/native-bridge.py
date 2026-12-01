@@ -4,7 +4,6 @@ Runs inside REAPER's embedded Python interpreter on demand; nothing stays loaded
 after the deferred slot cleanup finishes. Implementation modules live under the
 sibling `native_bridge/` package:
   - reaper_api.py : Win32 prototypes, plugin_getapi lookup, ExtState helpers
-  - popup.py      : headless popup menu interception (TrackPopupMenu IAT hook)
   - ccall.py      : typed C++ SDK function dispatcher
   - osc.py        : single-transaction local OSC handler
   - audio.py      : raw config reader, source peaks, preview playback, audio hook
@@ -13,7 +12,6 @@ sibling `native_bridge/` package:
 import importlib
 import os
 import sys
-import time
 
 _BASE_DIR = sys.path[0] if sys.path else os.path.dirname(os.path.abspath(__file__))
 if _BASE_DIR and _BASE_DIR not in sys.path:
@@ -21,7 +19,6 @@ if _BASE_DIR and _BASE_DIR not in sys.path:
 
 for _mod_name in (
     'native_bridge.reaper_api',
-    'native_bridge.popup',
     'native_bridge.ccall',
     'native_bridge.osc',
     'native_bridge.audio',
@@ -40,11 +37,9 @@ from native_bridge.audio import audio_request, cfg_get, peaks_request, preview_r
 from native_bridge.ccall import ccall_request
 from native_bridge.internal import internal_request
 from native_bridge.osc import osc_request
-from native_bridge.popup import Popup
 from native_bridge.reaper_api import DeleteExtState, NS, ext, set_ext
 for _mod_name in (
     'native_bridge.reaper_api',
-    'native_bridge.popup',
     'native_bridge.ccall',
     'native_bridge.osc',
     'native_bridge.audio',
@@ -78,10 +73,6 @@ def main():
             reply = 'error\n' + repr(error)[:1500]
         set_ext('reply', nonce + '\n' + reply)
         return
-
-    alive = ext('popup_alive')
-    if ext('popup_request') and not (alive and time.time() - int(alive) <= 1):
-        Popup().run()
 
 
 # REAPER marks a project dirty after a non-deferred ReaScript exits. Ending with

@@ -2,7 +2,7 @@
 -- Add this entry to the returned handlers.lua table (lazy load also preserves
 -- its existing offline tests, which do not set a global reaper object):
 -- fx_parameters=function(p,host)
---  return dofile(host.reaper.GetResourcePath()..'/Scripts/reaper-control/fx-parameters.lua').bind(fx_target,fx_entries)(p,host)
+--  return dofile(host.reaper.GetResourcePath()..'/Scripts/reaper-api-bridge/fx-parameters.lua').bind(fx_target,fx_entries)(p,host)
 -- end,
 
 local M = {}
