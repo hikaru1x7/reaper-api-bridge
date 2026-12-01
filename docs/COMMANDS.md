@@ -13,45 +13,45 @@ Each request names a `module` and a `command` ([protocol](PROTOCOL.md)). This pa
 
 | Command | APIs | Handler | Parameters read by the handler |
 |---|---:|---|---|
-| `core.get_action` | 4 | [`lua/core.lua:492`](../lua/core.lua#L492) | `action`, `section` |
-| `core.get_tempo_map` | 1 | [`lua/core.lua:1544`](../lua/core.lua#L1544) | `expectedProject`, `expectedProjectId` |
-| `core.list_available_fx` | 1 | [`lua/core.lua:325`](../lua/core.lua#L325) | (none) |
-| `core.redo_project` | 1 | [`lua/core.lua:1375`](../lua/core.lua#L1375) | `expectedLabel`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount` |
-| `core.run_action` | 3 | [`lua/core.lua:826`](../lua/core.lua#L826) | `acknowledgeRisk`, `action`, `controlValue`, `expectedContext`, `expectedControllerSend`, `expectedControllerTargets`, `expectedPanMode`, `expectedProject`, `expectedProjectId`, `expectedRecordArm`, `expectedStateChangeCount`, `expectedToggle`, `expectedTrackFxEnabled`, `expectedTrackGuid`, `expectedTrackMute`, `expectedTrackSolo`, `inspectedNativeName`, `observe`, `prepareWindowSection`, `regionSeek`, `rulerLane`, `section` |
-| `core.save_project` | 1 | [`lua/core.lua:1349`](../lua/core.lua#L1349) | `expectedProject`, `expectedProjectId` |
-| `core.search_actions` | 6 | [`lua/core.lua:341`](../lua/core.lua#L341) | `limit`, `offset`, `query`, `section` |
-| `core.set_cursor_position` | 2 | [`lua/core.lua:1341`](../lua/core.lua#L1341) | `expectedProject`, `expectedProjectId`, `position` |
-| `core.set_track_property` | 9 | [`lua/core.lua:1422`](../lua/core.lua#L1422) | `expected`, `expectedGuid`, `expectedProject`, `expectedProjectId`, `property`, `track`, `value` |
-| `core.transport` | 7 | [`lua/core.lua:1303`](../lua/core.lua#L1303) | `action`, `expectedProject`, `expectedProjectId` |
-| `core.undo_project` | 7 | [`lua/core.lua:1358`](../lua/core.lua#L1358) | `expectedLabel`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount` |
-| `files.analyze_audio_file` | 2 | [`lua/files.lua:222`](../lua/files.lua#L222) | `mode`, `path`, `start` |
-| `files.get_render_settings` | 2 | [`lua/files.lua:384`](../lua/files.lua#L384) | (none) |
-| `files.insert_audio_file` | 3 | [`lua/files.lua:570`](../lua/files.lua#L570) | `expectedProject`, `expectedProjectId`, `path`, `position`, `trackGuid` |
-| `files.render_start` | 3 | [`lua/files.lua:450`](../lua/files.lua#L450) | `collectStatistics`, `expectedSettings`, `expectedStateChangeCount`, `expectedTargets`, `jobId` |
-| `metadata.item_ruler` | 7 | [`lua/metadata.lua:273`](../lua/metadata.lua#L273) | `action`, `dryRun`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `itemGuid`, `mode`, `timeSignature`, `useProjectTimeSignature` |
-| `metadata.track_midi_learn` | 3 | [`lua/metadata.lua:327`](../lua/metadata.lua#L327) | `action`, `binding`, `control`, `dryRun`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `mode`, `trackGuid` |
-| `ops.alternate_raw` | 3 | [`lua/ops_lib/handlers/native_bridge.lua:42`](../lua/ops_lib/handlers/native_bridge.lua#L42) | `expectedProject`, `expectedProjectId`, `keys`, `version` |
-| `ops.automation_override` | 1 | [`lua/ops_lib/handlers/project.lua:299`](../lua/ops_lib/handlers/project.lua#L299) | `dryRun`, `expected`, `expectedProject`, `expectedProjectId`, `value` |
-| `ops.bridge_request` | 22 | [`lua/ops_lib/handlers/native_bridge.lua:147`](../lua/ops_lib/handlers/native_bridge.lua#L147) | `api`, `expectedProject`, `expectedProjectId`, `request` |
-| `ops.c_call` | 117 | [`lua/ops_lib/handlers/native_bridge.lua:60`](../lua/ops_lib/handlers/native_bridge.lua#L60) | `calls`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `write` |
-| `ops.extension_state` | 5 | [`lua/ops_lib/handlers/settings.lua:174`](../lua/ops_lib/handlers/settings.lua#L174) | `action`, `dryRun`, `expected`, `expectedExists`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `key`, `limit`, `offset`, `persist`, `scope`, `section`, `value` |
-| `ops.fx_editor` | 6 | [`lua/ops_lib/handlers/media_fx.lua:83`](../lua/ops_lib/handlers/media_fx.lua#L83) | `fxGuid`, `hideChain`, `inspectOnly`, `takeGuid`, `trackGuid`, `view`, `visible` |
-| `ops.host_catalogs` | 6 | [`lua/ops_lib/handlers/media_fx.lua:420`](../lua/ops_lib/handlers/media_fx.lua#L420) | `expectedProject`, `expectedProjectId`, `kind`, `limit`, `offset`, `trackGuid` |
-| `ops.layout` | 2 | [`lua/ops_lib/handlers/settings.lua:6`](../lua/ops_lib/handlers/settings.lua#L6) | `action`, `color`, `dryRun`, `expected`, `expectedTheme`, `layout`, `parameter`, `parameterName`, `section`, `themeFile`, `value` |
-| `ops.mouse_modifiers` | 1 | [`lua/ops_lib/handlers/settings.lua:598`](../lua/ops_lib/handlers/settings.lua#L598) | `action`, `changes`, `context`, `contexts`, `dryRun`, `expected`, `expectedProject`, `expectedProjectId`, `modifier` |
-| `ops.native_api` | 623 | [`lua/ops_lib/native_api/init.lua:9`](../lua/ops_lib/native_api/init.lua#L9) | `calls`, `definitions`, `dryRun`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `write` |
-| `ops.open_window` | 2 | [`lua/ops_lib/handlers/settings.lua:323`](../lua/ops_lib/handlers/settings.lua#L323) | `action`, `expectedProject`, `expectedProjectId`, `preferencesPage`, `preferencesPageId` |
-| `ops.osc_local` | 3 | [`lua/ops_lib/handlers/native_bridge.lua:123`](../lua/ops_lib/handlers/native_bridge.lua#L123) | `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `send`, `waitMs` |
-| `ops.project` | 3 | [`lua/ops_lib/handlers/project.lua:50`](../lua/ops_lib/handlers/project.lua#L50) | `action`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `ignoreDefaultTemplate`, `newTab`, `path`, `targetProjectId` |
-| `ops.project_playrate` | 1 | [`lua/ops_lib/handlers/project.lua:264`](../lua/ops_lib/handlers/project.lua#L264) | `dryRun`, `expected`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `value` |
-| `ops.set_track_settings` | 1 | [`lua/ops_lib/handlers/project.lua:372`](../lua/ops_lib/handlers/project.lua#L372) | `dryRun`, `expectedProject`, `expectedProjectId`, `updates` |
-| `ops.settings` | 2 | [`lua/ops_lib/handlers/settings.lua:401`](../lua/ops_lib/handlers/settings.lua#L401) | `action`, `changes`, `dryRun`, `expectedProject`, `expectedProjectId`, `keys`, `limit`, `names`, `offset`, `optionEncodings`, `query` |
-| `ops.shortcuts` | 3 | [`lua/ops_lib/handlers/settings.lua:691`](../lua/ops_lib/handlers/settings.lua#L691) | `action`, `commandId`, `dryRun`, `expectedProject`, `expectedProjectId`, `expectedShortcuts`, `index`, `script`, `section`, `shortcut` |
-| `ops.theme` | 2 | [`lua/ops_lib/handlers/settings.lua:123`](../lua/ops_lib/handlers/settings.lua#L123) | `action`, `expectedTheme`, `path` |
-| `processing.audio_read` | 7 | [`lua/processing.lua:221`](../lua/processing.lua#L221) | `duration`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `sampleRate`, `start`, `takeGuid`, `token` |
-| `processing.source_properties` | 1 | [`lua/processing.lua:84`](../lua/processing.lua#L84) | `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `takeGuids` |
-| `processing.source_waveform` | 3 | [`lua/processing.lua:294`](../lua/processing.lua#L294) | `bins`, `duration`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `start`, `takeGuid` |
-| `processing.take_source` | 3 | [`lua/processing.lua:350`](../lua/processing.lua#L350) | `action`, `activate`, `dryRun`, `expectedActiveTakeGuid`, `expectedAllTakesPlay`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `name`, `path`, `takeGuid` |
+| `core.get_action` | 4 | [`lua/core.lua`](../lua/core.lua) | `action`, `section` |
+| `core.get_tempo_map` | 1 | [`lua/core.lua`](../lua/core.lua) | `expectedProject`, `expectedProjectId` |
+| `core.list_available_fx` | 1 | [`lua/core.lua`](../lua/core.lua) | (none) |
+| `core.redo_project` | 1 | [`lua/core.lua`](../lua/core.lua) | `expectedLabel`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount` |
+| `core.run_action` | 3 | [`lua/core.lua`](../lua/core.lua) | `acknowledgeRisk`, `action`, `controlValue`, `expectedContext`, `expectedControllerSend`, `expectedControllerTargets`, `expectedPanMode`, `expectedProject`, `expectedProjectId`, `expectedRecordArm`, `expectedStateChangeCount`, `expectedToggle`, `expectedTrackFxEnabled`, `expectedTrackGuid`, `expectedTrackMute`, `expectedTrackSolo`, `inspectedNativeName`, `observe`, `prepareWindowSection`, `regionSeek`, `rulerLane`, `section` |
+| `core.save_project` | 1 | [`lua/core.lua`](../lua/core.lua) | `expectedProject`, `expectedProjectId` |
+| `core.search_actions` | 6 | [`lua/core.lua`](../lua/core.lua) | `limit`, `offset`, `query`, `section` |
+| `core.set_cursor_position` | 2 | [`lua/core.lua`](../lua/core.lua) | `expectedProject`, `expectedProjectId`, `position` |
+| `core.set_track_property` | 9 | [`lua/core.lua`](../lua/core.lua) | `expected`, `expectedGuid`, `expectedProject`, `expectedProjectId`, `property`, `track`, `value` |
+| `core.transport` | 7 | [`lua/core.lua`](../lua/core.lua) | `action`, `expectedProject`, `expectedProjectId` |
+| `core.undo_project` | 7 | [`lua/core.lua`](../lua/core.lua) | `expectedLabel`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount` |
+| `files.analyze_audio_file` | 2 | [`lua/files.lua`](../lua/files.lua) | `mode`, `path`, `start` |
+| `files.get_render_settings` | 2 | [`lua/files.lua`](../lua/files.lua) | (none) |
+| `files.insert_audio_file` | 3 | [`lua/files.lua`](../lua/files.lua) | `expectedProject`, `expectedProjectId`, `path`, `position`, `trackGuid` |
+| `files.render_start` | 3 | [`lua/files.lua`](../lua/files.lua) | `collectStatistics`, `expectedSettings`, `expectedStateChangeCount`, `expectedTargets`, `jobId` |
+| `metadata.item_ruler` | 7 | [`lua/metadata.lua`](../lua/metadata.lua) | `action`, `dryRun`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `itemGuid`, `mode`, `timeSignature`, `useProjectTimeSignature` |
+| `metadata.track_midi_learn` | 3 | [`lua/metadata.lua`](../lua/metadata.lua) | `action`, `binding`, `control`, `dryRun`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `mode`, `trackGuid` |
+| `ops.alternate_raw` | 3 | [`lua/ops_lib/handlers/native_bridge.lua`](../lua/ops_lib/handlers/native_bridge.lua) | `expectedProject`, `expectedProjectId`, `keys`, `version` |
+| `ops.automation_override` | 1 | [`lua/ops_lib/handlers/project.lua`](../lua/ops_lib/handlers/project.lua) | `dryRun`, `expected`, `expectedProject`, `expectedProjectId`, `value` |
+| `ops.bridge_request` | 22 | [`lua/ops_lib/handlers/native_bridge.lua`](../lua/ops_lib/handlers/native_bridge.lua) | `api`, `expectedProject`, `expectedProjectId`, `request` |
+| `ops.c_call` | 117 | [`lua/ops_lib/handlers/native_bridge.lua`](../lua/ops_lib/handlers/native_bridge.lua) | `calls`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `write` |
+| `ops.extension_state` | 5 | [`lua/ops_lib/handlers/settings.lua`](../lua/ops_lib/handlers/settings.lua) | `action`, `dryRun`, `expected`, `expectedExists`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `key`, `limit`, `offset`, `persist`, `scope`, `section`, `value` |
+| `ops.fx_editor` | 6 | [`lua/ops_lib/handlers/media_fx.lua`](../lua/ops_lib/handlers/media_fx.lua) | `fxGuid`, `hideChain`, `inspectOnly`, `takeGuid`, `trackGuid`, `view`, `visible` |
+| `ops.host_catalogs` | 6 | [`lua/ops_lib/handlers/media_fx.lua`](../lua/ops_lib/handlers/media_fx.lua) | `expectedProject`, `expectedProjectId`, `kind`, `limit`, `offset`, `trackGuid` |
+| `ops.layout` | 2 | [`lua/ops_lib/handlers/settings.lua`](../lua/ops_lib/handlers/settings.lua) | `action`, `color`, `dryRun`, `expected`, `expectedTheme`, `layout`, `parameter`, `parameterName`, `section`, `themeFile`, `value` |
+| `ops.mouse_modifiers` | 1 | [`lua/ops_lib/handlers/settings.lua`](../lua/ops_lib/handlers/settings.lua) | `action`, `changes`, `context`, `contexts`, `dryRun`, `expected`, `expectedProject`, `expectedProjectId`, `modifier` |
+| `ops.native_api` | 623 | [`lua/ops_lib/native_api/init.lua`](../lua/ops_lib/native_api/init.lua) | `calls`, `definitions`, `dryRun`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `write` |
+| `ops.open_window` | 2 | [`lua/ops_lib/handlers/settings.lua`](../lua/ops_lib/handlers/settings.lua) | `action`, `expectedProject`, `expectedProjectId`, `preferencesPage`, `preferencesPageId` |
+| `ops.osc_local` | 3 | [`lua/ops_lib/handlers/native_bridge.lua`](../lua/ops_lib/handlers/native_bridge.lua) | `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `send`, `waitMs` |
+| `ops.project` | 3 | [`lua/ops_lib/handlers/project.lua`](../lua/ops_lib/handlers/project.lua) | `action`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `ignoreDefaultTemplate`, `newTab`, `path`, `targetProjectId` |
+| `ops.project_playrate` | 1 | [`lua/ops_lib/handlers/project.lua`](../lua/ops_lib/handlers/project.lua) | `dryRun`, `expected`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `value` |
+| `ops.set_track_settings` | 1 | [`lua/ops_lib/handlers/project.lua`](../lua/ops_lib/handlers/project.lua) | `dryRun`, `expectedProject`, `expectedProjectId`, `updates` |
+| `ops.settings` | 2 | [`lua/ops_lib/handlers/settings.lua`](../lua/ops_lib/handlers/settings.lua) | `action`, `changes`, `dryRun`, `expectedProject`, `expectedProjectId`, `keys`, `limit`, `names`, `offset`, `optionEncodings`, `query` |
+| `ops.shortcuts` | 3 | [`lua/ops_lib/handlers/settings.lua`](../lua/ops_lib/handlers/settings.lua) | `action`, `commandId`, `dryRun`, `expectedProject`, `expectedProjectId`, `expectedShortcuts`, `index`, `script`, `section`, `shortcut` |
+| `ops.theme` | 2 | [`lua/ops_lib/handlers/settings.lua`](../lua/ops_lib/handlers/settings.lua) | `action`, `expectedTheme`, `path` |
+| `processing.audio_read` | 7 | [`lua/processing.lua`](../lua/processing.lua) | `duration`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `sampleRate`, `start`, `takeGuid`, `token` |
+| `processing.source_properties` | 1 | [`lua/processing.lua`](../lua/processing.lua) | `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `takeGuids` |
+| `processing.source_waveform` | 3 | [`lua/processing.lua`](../lua/processing.lua) | `bins`, `duration`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `start`, `takeGuid` |
+| `processing.take_source` | 3 | [`lua/processing.lua`](../lua/processing.lua) | `action`, `activate`, `dryRun`, `expectedActiveTakeGuid`, `expectedAllTakesPlay`, `expectedProject`, `expectedProjectId`, `expectedStateChangeCount`, `name`, `path`, `takeGuid` |
 
 `core.transport` takes `action` (`play`, `pause`, `stop`, or `record`). `processing.audio_read` writes the samples to `ipc/audio-<token>.f32` (32-bit float, interleaved) and returns its size; the caller reads and deletes the file.
 

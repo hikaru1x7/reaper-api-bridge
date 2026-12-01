@@ -1,8 +1,8 @@
 # REAPER API Bridge
 
-[![REAPER APIs: 879](https://img.shields.io/badge/REAPER_APIs-879-2563eb?style=flat-square)](#reaper-core-879-public-apis) [![VST3: Fast Batch Catalog](https://img.shields.io/badge/VST3-Fast_Batch_Catalog-0891b2?style=flat-square)](#vst3-plugins-fast-batch-cataloging-and-control) [![AI and MCP Ready](https://img.shields.io/badge/AI_%26_MCP-Ready-7c3aed?style=flat-square)](#ai-agents-and-mcp-integration)
+[![REAPER APIs: 879](https://img.shields.io/badge/REAPER_APIs-879-2563eb?style=flat-square)](#reaper-core-all-879-public-apis) [![VST3: Fast Batch Catalog](https://img.shields.io/badge/VST3-Fast_Batch_Catalog-0891b2?style=flat-square)](#vst3-plugins-fast-batch-cataloging-and-control) [![AI and MCP Ready](https://img.shields.io/badge/AI_%26_MCP-Ready-7c3aed?style=flat-square)](#ai-agents-and-mcp-integration)
 
-REAPER API Bridge lets AI agents, MCP servers, and scripts control REAPER and VST3 plugins through local JSON files. It runs inside REAPER as a Lua ReaScript, uses REAPER's built-in Python for C++-only functions, and maps the 879 public APIs of REAPER's API list to bridge commands. It also includes a fast VST3 batch cataloger, a CLI controller, and a drop-in AI Agent Skill.
+REAPER API Bridge lets AI agents, MCP servers, and scripts control REAPER and VST3 plugins through local JSON files. It runs inside REAPER as a Lua ReaScript, uses REAPER's built-in Python for C++-only functions, and maps all 879 public APIs of REAPER's API list to bridge commands. It also includes a fast VST3 batch cataloger, a CLI controller, and a drop-in AI Agent Skill.
 
 <br>
 
@@ -15,9 +15,9 @@ REAPER API Bridge lets AI agents, MCP servers, and scripts control REAPER and VS
 
 <br>
 
-## REAPER Core: 879 Public APIs
+## REAPER Core: All 879 Public APIs
 
-These APIs run inside REAPER without clicking through its UI:
+All 879 public APIs run inside REAPER without clicking through its UI:
 
 | Music Production Task | Examples of What You Can Automate | Layer |
 |---|---|---|
@@ -31,7 +31,7 @@ These APIs run inside REAPER without clicking through its UI:
 - **Execution layers**: **620** APIs through the typed Lua dispatcher `ops.native_api` ([`lua/ops_lib/native_api/`](lua/ops_lib/native_api/init.lua)), **114** through dedicated, guarded Lua commands, and **145** C++ SDK-only functions through the Python bridge ([`python/native-bridge.py`](python/native-bridge.py), `plugin_getapi`).
 - **Live test**: 860 APIs passed a live test on a running REAPER. 12 open a modal dialog that waits for a person; the test confirmed that they exist and that the bridge refuses them without `write: true`. 6 joystick functions were not tested because no joystick was connected, and 1 deprecated function was only checked to exist. See [Live Test Status](docs/API_INDEX.md#live-test-status).
 - **Actions**: `core.run_action` runs REAPER's own actions. Actions added by extensions (SWS, ReaPack, ...) are refused.
-- **API reference**: [`docs/API_INDEX.md`](docs/API_INDEX.md) lists every API by category with the bridge command that runs it and a link to its code. [`docs/COMMANDS.md`](docs/COMMANDS.md) lists the commands and the parameters they read.
+- **API reference**: [`docs/API_INDEX.md`](docs/API_INDEX.md) lists all 879 APIs by category with the bridge command that runs it and a link to its code. [`docs/COMMANDS.md`](docs/COMMANDS.md) lists the commands and the parameters they read.
 
 <br>
 
@@ -64,7 +64,7 @@ On top of REAPER's 879 core APIs, this repo includes a dedicated CLI workflow fo
 Both REAPER's 879 core APIs and the VST3 workflow are built to plug straight into AI agents and MCP tooling:
 
 - **Drop-In AI Agent Skill (VST3)**: Installed automatically during [Installation](#installation) (or manually from [`skills/vst3-public-mcp/`](skills/vst3-public-mcp/SKILL.md)) for Claude Code, Codex, Antigravity, or any Agent Skill-compatible tool so the agent can catalog your installed VST3s once and dial in EQ, compression, reverb, or synth parameters on request.
-- **Custom MCP Servers & LLM Runners (879 APIs)**: Use [`docs/PROTOCOL.md`](docs/PROTOCOL.md), [`docs/COMMANDS.md`](docs/COMMANDS.md), machine-readable schemas in [`catalog/`](catalog/api-catalog.json), and [`examples/minimal_client.py`](examples/minimal_client.py) to expose REAPER's APIs over local JSON files in Python, TypeScript, Go, Rust, or any other language.
+- **Custom MCP Servers & LLM Runners (All 879 APIs)**: Use [`docs/PROTOCOL.md`](docs/PROTOCOL.md), [`docs/COMMANDS.md`](docs/COMMANDS.md), machine-readable schemas in [`catalog/`](catalog/api-catalog.json), and [`examples/minimal_client.py`](examples/minimal_client.py) to expose REAPER's APIs over local JSON files in Python, TypeScript, Go, Rust, or any other language.
 
 > [!TIP]
 > **Example AI prompts once connected:**
