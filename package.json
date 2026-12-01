@@ -1,0 +1,39 @@
+{
+  "name": "reaper-api-bridge",
+  "version": "1.0.0",
+  "description": "Fast Lua/Python bridge for all 879 REAPER public APIs and VST3 public-spec plugins",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "reaper",
+    "daw",
+    "reascript",
+    "vst3",
+    "mcp",
+    "ai-agent",
+    "music-production",
+    "audio"
+  ],
+  "bin": {
+    "reaper-api-bridge": "bin/install.mjs"
+  },
+  "files": [
+    "bin",
+    "lua",
+    "python",
+    "skills",
+    "vst3-public",
+    "catalog",
+    "docs",
+    "examples",
+    "LICENSE",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hikaru1x7/reaper-api-bridge.git"
+  }
+}

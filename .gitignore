@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+node_modules/
+vst3-catalog/
+.DS_Store
+Thumbs.db
