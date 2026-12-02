@@ -6,15 +6,6 @@ REAPER API Bridge lets AI agents, MCP servers, and scripts control REAPER and VS
 
 <br>
 
-## Requirements
-
-- **REAPER 7 or later on Windows x64.** Tested on REAPER 7.86 (Windows x64); the 879 APIs are that version's public API list, so functions added in later REAPER versions are not mapped yet. macOS and Linux are not supported: file, render, and project commands take Windows paths, and the C++ bridge is Windows-only.
-- **Node.js 18+** for the one-command installer and **Python 3** for the VST3 CLI and the example client.
-- **Python enabled in REAPER** (**Preferences → Plug-ins → ReaScript → Enable Python**) for the 145 C++ SDK functions.
-- **Optional extensions:** most commands use REAPER's own API only. js_ReaScriptAPI is needed to pass or return window handles (HWND) through `ops.native_api` (for example `GetMainHwnd` or `MIDIEditor_GetActive`), for `ops.bitmap`, and for the `prepareWindowSection` option of `core.run_action`. SWS is needed for `ops.alternate_numeric`; `ops.settings` also uses it, when installed, to read numeric settings that have no text form.
-
-<br>
-
 ## REAPER Core: All 879 Public APIs
 
 All 879 public APIs run inside REAPER without clicking through its UI:
@@ -86,6 +77,15 @@ Then load and run `reaper-api-bridge-start.lua` inside REAPER (**Actions → Sho
 
 - Installs the bridge into `Scripts/reaper-api-bridge/`, the startup script `Scripts/reaper-api-bridge-start.lua`, and the `vst3-public-mcp` AI agent skill. The installer uses only Node.js built-in modules.
 - Options: `--reaper-path <dir>`, `--skill auto|claude|codex|agents|all|none`, `--skill-dir <dir>`, `--dry-run`.
+
+<br>
+
+## Requirements
+
+- **REAPER 7 or later on Windows x64** (tested on 7.86). macOS and Linux are not supported.
+- **Node.js 18+** for the installer, and **Python 3** for the VST3 CLI and the example client.
+- **Python enabled in REAPER** (**Preferences → Plug-ins → ReaScript → Enable Python**) for the 145 C++ SDK functions.
+- **Optional:** the js_ReaScriptAPI and SWS extensions, needed only by a few commands.
 
 <br>
 
